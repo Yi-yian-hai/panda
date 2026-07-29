@@ -1,0 +1,142 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- 地面固定式摄像头支架 -->
+  <xacro:macro
+    name="camera_stand"
+    params="name parent x y z yaw">
+
+    <!-- 支架主体 -->
+    <link name="${name}_base_link">
+
+      <inertial>
+        <origin xyz="0 0 1.0" rpy="0 0 0"/>
+        <mass value="35.0"/>
+        <inertia
+          ixx="12.0"
+          ixy="0.0"
+          ixz="0.0"
+          iyy="12.0"
+          iyz="0.0"
+          izz="1.0"/>
+      </inertial>
+
+      <!-- 地面底板 -->
+      <visual name="base_plate_visual">
+        <origin xyz="0 0 0.025" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.50 0.50 0.05"/>
+        </geometry>
+        <material name="${name}_base_color">
+          <color rgba="0.15 0.15 0.15 1.0"/>
+        </material>
+      </visual>
+
+      <collision name="base_plate_collision">
+        <origin xyz="0 0 0.025" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.50 0.50 0.05"/>
+        </geometry>
+      </collision>
+
+      <!-- 竖直立柱，高2米 -->
+      <visual name="vertical_post_visual">
+        <origin xyz="0 0 1.0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.12 0.12 1.90"/>
+        </geometry>
+        <material name="${name}_post_color">
+          <color rgba="0.35 0.35 0.35 1.0"/>
+        </material>
+      </visual>
+
+      <collision name="vertical_post_collision">
+        <origin xyz="0 0 1.0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.12 0.12 1.90"/>
+        </geometry>
+      </collision>
+
+      <!-- 顶部横梁，向工作区伸出0.7米 -->
+      <visual name="horizontal_arm_visual">
+        <origin xyz="-0.35 0 2.0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.70 0.10 0.10"/>
+        </geometry>
+        <material name="${name}_arm_color">
+          <color rgba="0.30 0.30 0.30 1.0"/>
+        </material>
+      </visual>
+
+      <collision name="horizontal_arm_collision">
+        <origin xyz="-0.35 0 2.0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.70 0.10 0.10"/>
+        </geometry>
+      </collision>
+
+    </link>
+
+    <!-- 支架固定到world -->
+    <joint name="${name}_ground_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}_base_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}"/>
+    </joint>
+
+    <!-- 摄像头安装端 -->
+    <link name="${name}_mount_link">
+
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="1.0"/>
+        <inertia
+          ixx="0.01"
+          ixy="0.0"
+          ixz="0.0"
+          iyy="0.01"
+          iyz="0.0"
+          izz="0.01"/>
+      </inertial>
+
+      <visual name="mount_visual">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.16 0.12 0.06"/>
+        </geometry>
+        <material name="${name}_mount_color">
+          <color rgba="0.20 0.20 0.20 1.0"/>
+        </material>
+      </visual>
+
+      <collision name="mount_collision">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.16 0.12 0.06"/>
+        </geometry>
+      </collision>
+
+    </link>
+
+    <!-- 摄像头安装端固定在横梁末端 -->
+    <joint name="${name}_mount_joint" type="fixed">
+      <parent link="${name}_base_link"/>
+      <child link="${name}_mount_link"/>
+      <origin xyz="-0.70 0 2.0" rpy="0 0 0"/>
+    </joint>
+
+    <gazebo reference="${name}_base_link">
+      <preserveFixedJoint>true</preserveFixedJoint>
+      <material>Gazebo/Grey</material>
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+
+    <gazebo reference="${name}_mount_link">
+      <preserveFixedJoint>true</preserveFixedJoint>
+      <material>Gazebo/DarkGrey</material>
+    </gazebo>
+
+  </xacro:macro>
+
+</robot>

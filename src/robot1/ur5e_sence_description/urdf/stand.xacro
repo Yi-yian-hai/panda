@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro
+    name="ur5e_stand"
+    params="name parent x y z yaw">
+
+    <!-- 支架主体 -->
+    <link name="${name}_base_link">
+
+      <inertial>
+        <origin xyz="0 0 0.515" rpy="0 0 0" />
+        <mass value="80.0" />
+        <inertia
+          ixx="8.0" ixy="0.0" ixz="0.0"
+          iyy="8.0" iyz="0.0"
+          izz="4.0" />
+      </inertial>
+
+      <!-- 地面底板 -->
+      <visual name="bottom_plate_visual">
+        <origin xyz="0 0 0.025" />
+        <geometry>
+          <box size="0.60 0.60 0.05" />
+        </geometry>
+        <material name="${name}_bottom_color">
+          <color rgba="0.15 0.15 0.15 1.0" />
+        </material>
+      </visual>
+
+      <collision name="bottom_plate_collision">
+        <origin xyz="0 0 0.025" />
+        <geometry>
+          <box size="0.60 0.60 0.05" />
+        </geometry>
+      </collision>
+
+      <!-- 支架立柱 -->
+      <visual name="column_visual">
+        <origin xyz="0 0 0.515" />
+        <geometry>
+          <box size="0.35 0.35 0.93" />
+        </geometry>
+        <material name="${name}_column_color">
+          <color rgba="0.40 0.40 0.40 1.0" />
+        </material>
+      </visual>
+
+      <collision name="column_collision">
+        <origin xyz="0 0 0.515" />
+        <geometry>
+          <box size="0.35 0.35 0.93" />
+        </geometry>
+      </collision>
+
+    </link>
+
+    <!-- 支架固定到世界坐标系 -->
+    <joint name="${name}_ground_joint" type="fixed">
+      <parent link="${parent}" />
+      <child link="${name}_base_link" />
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}" />
+    </joint>
+
+    <!-- 机械臂安装板 -->
+    <link name="${name}_mount_link">
+
+      <inertial>
+        <origin xyz="0 0 -0.025" />
+        <mass value="10.0" />
+        <inertia
+          ixx="0.25" ixy="0.0" ixz="0.0"
+          iyy="0.25" iyz="0.0"
+          izz="0.40" />
+      </inertial>
+
+      <visual name="mount_plate_visual">
+        <origin xyz="0 0 -0.025" />
+        <geometry>
+          <box size="0.50 0.50 0.05" />
+        </geometry>
+        <material name="${name}_mount_color">
+          <color rgba="0.80 0.60 0.10 1.0" />
+        </material>
+      </visual>
+
+      <collision name="mount_plate_collision">
+        <origin xyz="0 0 -0.025" />
+        <geometry>
+          <box size="0.50 0.50 0.05" />
+        </geometry>
+      </collision>
+
+    </link>
+
+    <!-- 安装板固定到支架顶部 -->
+    <joint name="${name}_mount_joint" type="fixed">
+      <parent link="${name}_base_link" />
+      <child link="${name}_mount_link" />
+      <origin xyz="0 0 1.03" rpy="0 0 0" />
+    </joint>
+
+    <!-- 保留支架固定链接，避免Gazebo将其合并后隐藏 -->
+    <gazebo reference="${name}_base_link">
+      <preserveFixedJoint>true</preserveFixedJoint>
+      <material>Gazebo/Grey</material>
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+      <selfCollide>false</selfCollide>
+    </gazebo>
+    <!-- 保留顶部安装板 -->
+    <gazebo reference="${name}_mount_link">
+      <preserveFixedJoint>true</preserveFixedJoint>
+      <material>Gazebo/DarkGrey</material>
+    </gazebo>
+
+  </xacro:macro>
+
+</robot>
