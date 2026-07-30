@@ -1,4 +1,11 @@
 <?xml version="1.0"?>
+
+<!-- ur5e_gripper.urdf.xacro
+├── UR5e机械臂
+├── 机械臂支架
+├── 相机支架
+├── RealSense相机
+└── 夹爪 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro"
     name="ur5e_gripper">
 
