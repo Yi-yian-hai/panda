@@ -1,0 +1,209 @@
+<?xml version="1.0"?>
+
+<robot
+  xmlns:xacro="http://www.ros.org/wiki/xacro"
+  name="three_ur5e_gripper">
+
+  <!-- ======================================================== -->
+  <!-- 公共参数                                                  -->
+  <!-- ======================================================== -->
+
+  <xacro:arg
+    name="initial_positions_file"
+    default="$(find ur5e_gripper_moveit_config)/config/initial_positions.yaml" />
+
+  <!-- 整条柔性产线的根坐标系 -->
+  <link name="world" />
+
+  <!-- UR5e + Robotiq夹爪宏 -->
+  <xacro:include
+    filename="$(find ur5e_gripper_moveit_config)/urdf/single_ur5e_gripper.urdf.xacro" />
+
+  <!-- 第一台机械臂支架 -->
+  <xacro:include
+    filename="$(find ur5e_sence_description)/urdf/stand.xacro" />
+
+  <!-- 原有相机支架 -->
+  <xacro:include
+    filename="$(find ur5e_sence_description)/urdf/camera_stand.xacro" />
+
+
+  <!-- ======================================================== -->
+  <!-- Robot1：运输、上料机械臂                                  -->
+  <!-- 不添加前缀，继续兼容你当前已有的单臂代码                  -->
+  <!-- ======================================================== -->
+
+  <xacro:ur5e_stand
+    name="robot1_stand"
+    parent="world"
+    x="0.30"
+    y="0.00"
+    z="0.00"
+    yaw="0.00" />
+
+  <xacro:ur5e_gripper
+    name="ur"
+    prefix=""
+    parent="robot1_stand_mount_link"
+    initial_positions_file="$(arg initial_positions_file)">
+
+    <origin xyz="0 0 0" rpy="0 0 0" />
+
+  </xacro:ur5e_gripper>
+
+
+  <!-- ======================================================== -->
+  <!-- Robot2：左侧装配机械臂                                    -->
+  <!-- 使用参考工程的left_前缀                                   -->
+  <!-- 固定连接到world，因此不会因重力掉落                        -->
+  <!-- ======================================================== -->
+
+  <xacro:ur5e_gripper
+    name="left_ur"
+    prefix="left_"
+    parent="world"
+    initial_positions_file="$(arg initial_positions_file)">
+
+    <origin
+      xyz="2.49 0.22 1.03"
+      rpy="0 0 0" />
+
+  </xacro:ur5e_gripper>
+
+
+  <!-- ======================================================== -->
+  <!-- Robot3：右侧装配机械臂                                    -->
+  <!-- 使用参考工程的right_前缀                                  -->
+  <!-- ======================================================== -->
+
+  <xacro:ur5e_gripper
+    name="right_ur"
+    prefix="right_"
+    parent="world"
+    initial_positions_file="$(arg initial_positions_file)">
+
+    <origin
+      xyz="2.49 -0.78 1.03"
+      rpy="0 0 0" />
+
+  </xacro:ur5e_gripper>
+
+
+  <!-- ======================================================== -->
+  <!-- RealSense D435：暂时保留你当前工程中的相机                -->
+  <!-- ======================================================== -->
+
+  <xacro:arg
+    name="use_nominal_extrinsics"
+    default="true" />
+
+  <xacro:arg
+    name="add_plug"
+    default="false" />
+
+  <xacro:arg
+    name="use_mesh"
+    default="true" />
+
+  <xacro:include
+    filename="$(find realsense2_description)/urdf/_d435.urdf.xacro" />
+
+  <xacro:camera_stand
+    name="camera_stand"
+    parent="world"
+    x="2.20"
+    y="0.00"
+    z="0.00"
+    yaw="0.00" />
+
+  <xacro:sensor_d435
+    parent="camera_stand_mount_link"
+    use_nominal_extrinsics="$(arg use_nominal_extrinsics)"
+    add_plug="$(arg add_plug)"
+    use_mesh="$(arg use_mesh)">
+
+    <origin
+      xyz="0 0 0"
+      rpy="0 0.785398163 3.1415926" />
+
+  </xacro:sensor_d435>
+
+
+  <!-- ======================================================== -->
+  <!-- 三台机械臂共用同一个Gazebo ros2_control插件               -->
+  <!-- 控制器文件在下一步创建                                    -->
+  <!-- ======================================================== -->
+
+  <gazebo>
+    <plugin
+      filename="libgazebo_ros2_control.so"
+      name="gazebo_ros2_control">
+
+      <parameters>
+        $(find ur5e_gripper_moveit_config)/config/three_ur5e_gripper_controllers.yaml
+      </parameters>
+
+    </plugin>
+  </gazebo>
+
+
+  <!-- ======================================================== -->
+  <!-- Gazebo抓取固定插件：同时登记三套夹爪                      -->
+  <!-- ======================================================== -->
+
+  <gazebo>
+    <plugin
+      name="gazebo_grasp_fix"
+      filename="libgazebo_grasp_fix.so">
+
+      <!-- Robot1夹爪 -->
+      <arm>
+        <arm_name>robot1_robotiq_gripper_arm</arm_name>
+        <palm_link>wrist_3_link</palm_link>
+
+        <gripper_link>robotiq_85_left_finger_tip_link</gripper_link>
+        <gripper_link>robotiq_85_right_finger_tip_link</gripper_link>
+        <gripper_link>robotiq_85_left_knuckle_link</gripper_link>
+        <gripper_link>robotiq_85_right_knuckle_link</gripper_link>
+        <gripper_link>robotiq_85_left_inner_knuckle_link</gripper_link>
+        <gripper_link>robotiq_85_right_inner_knuckle_link</gripper_link>
+      </arm>
+
+      <!-- Robot2夹爪 -->
+      <arm>
+        <arm_name>left_robotiq_gripper_arm</arm_name>
+        <palm_link>left_wrist_3_link</palm_link>
+
+        <gripper_link>left_robotiq_85_left_finger_tip_link</gripper_link>
+        <gripper_link>left_robotiq_85_right_finger_tip_link</gripper_link>
+        <gripper_link>left_robotiq_85_left_knuckle_link</gripper_link>
+        <gripper_link>left_robotiq_85_right_knuckle_link</gripper_link>
+        <gripper_link>left_robotiq_85_left_inner_knuckle_link</gripper_link>
+        <gripper_link>left_robotiq_85_right_inner_knuckle_link</gripper_link>
+      </arm>
+
+      <!-- Robot3夹爪 -->
+      <arm>
+        <arm_name>right_robotiq_gripper_arm</arm_name>
+        <palm_link>right_wrist_3_link</palm_link>
+
+        <gripper_link>right_robotiq_85_left_finger_tip_link</gripper_link>
+        <gripper_link>right_robotiq_85_right_finger_tip_link</gripper_link>
+        <gripper_link>right_robotiq_85_left_knuckle_link</gripper_link>
+        <gripper_link>right_robotiq_85_right_knuckle_link</gripper_link>
+        <gripper_link>right_robotiq_85_left_inner_knuckle_link</gripper_link>
+        <gripper_link>right_robotiq_85_right_inner_knuckle_link</gripper_link>
+      </arm>
+
+      <forces_angle_tolerance>150</forces_angle_tolerance>
+      <update_rate>30</update_rate>
+      <grip_count_threshold>1</grip_count_threshold>
+      <max_grip_count>2</max_grip_count>
+      <release_tolerance>0.01</release_tolerance>
+      <disable_collisions_on_attach>false</disable_collisions_on_attach>
+      <contact_topic>__default_topic__</contact_topic>
+
+    </plugin>
+  </gazebo>
+
+</robot>
