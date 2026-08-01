@@ -55,17 +55,26 @@
   <!-- ======================================================== -->
   <!-- Robot2：左侧装配机械臂                                    -->
   <!-- 使用参考工程的left_前缀                                   -->
-  <!-- 固定连接到world，因此不会因重力掉落                        -->
+  <!-- 通过robot2_stand固定到world，不再悬空                        -->
   <!-- ======================================================== -->
+
+
+  <xacro:ur5e_stand
+    name="robot2_stand"
+    parent="world"
+    x="2.49"
+    y="0.22"
+    z="0.00"
+    yaw="0.00" />
 
   <xacro:ur5e_gripper
     name="left_ur"
     prefix="left_"
-    parent="world"
+    parent="robot2_stand_mount_link"
     initial_positions_file="$(arg initial_positions_file)">
 
     <origin
-      xyz="2.49 0.22 1.03"
+      xyz="0 0 0"
       rpy="0 0 0" />
 
   </xacro:ur5e_gripper>
@@ -76,14 +85,23 @@
   <!-- 使用参考工程的right_前缀                                  -->
   <!-- ======================================================== -->
 
+
+  <xacro:ur5e_stand
+    name="robot3_stand"
+    parent="world"
+    x="2.49"
+    y="-0.78"
+    z="0.00"
+    yaw="0.00" />
+
   <xacro:ur5e_gripper
     name="right_ur"
     prefix="right_"
-    parent="world"
+    parent="robot3_stand_mount_link"
     initial_positions_file="$(arg initial_positions_file)">
 
     <origin
-      xyz="2.49 -0.78 1.03"
+      xyz="0 0 0"
       rpy="0 0 0" />
 
   </xacro:ur5e_gripper>

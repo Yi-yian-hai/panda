@@ -9,7 +9,7 @@
     <link name="${name}_base_link">
 
       <inertial>
-        <origin xyz="0 0 0.515" rpy="0 0 0" />
+        <origin xyz="0 0 0.3705" rpy="0 0 0" />
         <mass value="80.0" />
         <inertia
           ixx="8.0" ixy="0.0" ixz="0.0"
@@ -37,9 +37,9 @@
 
       <!-- 支架立柱 -->
       <visual name="column_visual">
-        <origin xyz="0 0 0.515" />
+        <origin xyz="0 0 0.3705" />
         <geometry>
-          <box size="0.35 0.35 0.93" />
+          <box size="0.35 0.35 0.641" />
         </geometry>
         <material name="${name}_column_color">
           <color rgba="0.40 0.40 0.40 1.0" />
@@ -47,9 +47,9 @@
       </visual>
 
       <collision name="column_collision">
-        <origin xyz="0 0 0.515" />
+        <origin xyz="0 0 0.3705" />
         <geometry>
-          <box size="0.35 0.35 0.93" />
+          <box size="0.35 0.35 0.641" />
         </geometry>
       </collision>
 
@@ -97,7 +97,7 @@
     <joint name="${name}_mount_joint" type="fixed">
       <parent link="${name}_base_link" />
       <child link="${name}_mount_link" />
-      <origin xyz="0 0 1.03" rpy="0 0 0" />
+      <origin xyz="0 0 0.741" rpy="0 0 0" />
     </joint>
 
     <!-- 保留支架固定链接，避免Gazebo将其合并后隐藏 -->
