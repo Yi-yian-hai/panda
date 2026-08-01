@@ -1,0 +1,25 @@
+layout_version: 1
+
+# 所有设备布置坐标均相对于Gazebo的world坐标系
+frame_id: world
+
+zones:
+  transport:
+    description: "Robot1与传送带运输区"
+    marker_entity: zone_transport_marker
+
+    origin:
+      x: -1.111070
+      y: -4.076570
+      z: 0.000000
+      yaw: 1.566480
+
+  assembly:
+    description: "Robot2、Robot3与装配桌工作区"
+    marker_entity: zone_assembly_marker
+
+    origin:
+      x: -1.110490
+      y: -0.921982
+      z: 0.000000
+      yaw: 1.582270
