@@ -1,0 +1,156 @@
+<?xml version="1.0"?>
+
+<robot
+  xmlns:xacro="http://www.ros.org/wiki/xacro"
+  name="$(arg entity_name)">
+
+  <!-- ====================================================== -->
+  <!-- 机器人实例参数                                         -->
+  <!-- ====================================================== -->
+
+  <xacro:arg name="entity_name" default="robot1_cell" />
+
+  <xacro:arg name="ur_name" default="ur" />
+  <xacro:arg name="prefix" default="" />
+  <xacro:arg name="stand_name" default="robot1_stand" />
+
+  <xacro:arg name="world_x" default="0.0" />
+  <xacro:arg name="world_y" default="0.0" />
+  <xacro:arg name="world_z" default="0.0" />
+  <xacro:arg name="world_yaw" default="0.0" />
+
+  <xacro:arg
+    name="initial_positions_file"
+    default="$(find ur5e_gripper_moveit_config)/config/initial_positions.yaml" />
+
+  <xacro:arg
+    name="controllers_file"
+    default="$(find ur5e_gripper_moveit_config)/config/robot1_controllers.yaml" />
+
+  <xacro:arg
+    name="ros_namespace"
+    default="/robot1" />
+
+  <xacro:arg
+    name="robot_param_node"
+    default="/robot1/robot_state_publisher" />
+
+  <!-- ====================================================== -->
+  <!-- 世界、支架和机器人宏                                   -->
+  <!-- ====================================================== -->
+
+  <link name="world" />
+
+  <xacro:include
+    filename="$(find ur5e_gripper_moveit_config)/urdf/single_ur5e_gripper.urdf.xacro" />
+
+  <xacro:include
+    filename="$(find ur5e_sence_description)/urdf/stand.xacro" />
+
+  <xacro:ur5e_stand
+    name="$(arg stand_name)"
+    parent="world"
+    x="$(arg world_x)"
+    y="$(arg world_y)"
+    z="$(arg world_z)"
+    yaw="$(arg world_yaw)" />
+
+  <xacro:ur5e_gripper
+    name="$(arg ur_name)"
+    prefix="$(arg prefix)"
+    parent="$(arg stand_name)_mount_link"
+    initial_positions_file="$(arg initial_positions_file)">
+
+    <origin xyz="0 0 0" rpy="0 0 0" />
+
+  </xacro:ur5e_gripper>
+
+  <!-- ====================================================== -->
+  <!-- 每个Gazebo实体独立的ros2_control插件                    -->
+  <!-- ====================================================== -->
+
+  <gazebo>
+    <plugin
+      name="$(arg entity_name)_gazebo_ros2_control"
+      filename="libgazebo_ros2_control.so">
+
+      <robot_param>robot_description</robot_param>
+
+      <robot_param_node>
+        $(arg robot_param_node)
+      </robot_param_node>
+
+      <ros>
+        <namespace>$(arg ros_namespace)</namespace>
+
+        <remapping>
+          joint_states:=/joint_states
+        </remapping>
+
+        <remapping>
+          dynamic_joint_states:=/dynamic_joint_states
+        </remapping>
+      </ros>
+
+      <parameters>
+        $(arg controllers_file)
+      </parameters>
+
+    </plugin>
+  </gazebo>
+
+  <!-- ====================================================== -->
+  <!-- 每台机械臂独立的Gazebo抓取固定插件                      -->
+  <!-- ====================================================== -->
+
+  <gazebo>
+    <plugin
+      name="$(arg entity_name)_gazebo_grasp_fix"
+      filename="libgazebo_grasp_fix.so">
+
+      <arm>
+        <arm_name>
+          $(arg entity_name)_robotiq_gripper_arm
+        </arm_name>
+
+        <palm_link>
+          $(arg prefix)wrist_3_link
+        </palm_link>
+
+        <gripper_link>
+          $(arg prefix)robotiq_85_left_finger_tip_link
+        </gripper_link>
+
+        <gripper_link>
+          $(arg prefix)robotiq_85_right_finger_tip_link
+        </gripper_link>
+
+        <gripper_link>
+          $(arg prefix)robotiq_85_left_knuckle_link
+        </gripper_link>
+
+        <gripper_link>
+          $(arg prefix)robotiq_85_right_knuckle_link
+        </gripper_link>
+
+        <gripper_link>
+          $(arg prefix)robotiq_85_left_inner_knuckle_link
+        </gripper_link>
+
+        <gripper_link>
+          $(arg prefix)robotiq_85_right_inner_knuckle_link
+        </gripper_link>
+      </arm>
+
+      <forces_angle_tolerance>150</forces_angle_tolerance>
+      <update_rate>30</update_rate>
+      <grip_count_threshold>1</grip_count_threshold>
+      <max_grip_count>2</max_grip_count>
+      <release_tolerance>0.01</release_tolerance>
+      <disable_collisions_on_attach>false</disable_collisions_on_attach>
+      <contact_topic>__default_topic__</contact_topic>
+
+    </plugin>
+  </gazebo>
+
+</robot>
