@@ -61,7 +61,11 @@
     parent="$(arg stand_name)_mount_link"
     initial_positions_file="$(arg initial_positions_file)">
 
-    <origin xyz="0 0 0" rpy="0 0 0" />
+    <!--
+      机械臂底座相对安装面抬高3 mm，
+      避免底座碰撞网格与顶板碰撞网格初始重叠。
+    -->
+    <origin xyz="0 0 0.003" rpy="0 0 0" />
 
   </xacro:ur5e_gripper>
 

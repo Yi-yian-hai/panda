@@ -1,117 +1,282 @@
 <?xml version="1.0"?>
+
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!--
+    固定式UR5e工业支架
+
+    默认安装面高度：0.650 m
+
+    视觉尺寸：
+      底板：0.60 × 0.60 × 0.05 m
+      立柱：0.35 × 0.35 m
+      顶板：0.50 × 0.50 × 0.05 m
+
+    碰撞设计：
+      底板碰撞离开地面，避免地板接触抖动；
+      立柱碰撞比视觉缩小2 mm；
+      顶板碰撞避开机械臂安装接口；
+      支架链接开启selfCollide，使机械臂能撞到支架。
+  -->
 
   <xacro:macro
     name="ur5e_stand"
-    params="name parent x y z yaw">
+    params="
+      name
+      parent
+      x
+      y
+      z
+      yaw
+      height:=0.650
+    ">
 
-    <!-- 支架主体 -->
+    <xacro:property
+      name="bottom_plate_thickness"
+      value="0.050" />
+
+    <xacro:property
+      name="mount_plate_thickness"
+      value="0.050" />
+
+    <xacro:property
+      name="column_visual_height"
+      value="${height - 0.100}" />
+
+    <!-- 上下各留2 mm，避免固定链接碰撞面互相顶住 -->
+    <xacro:property
+      name="column_collision_height"
+      value="${height - 0.104}" />
+
+    <!-- ==================================================== -->
+    <!-- 底板和中间立柱                                       -->
+    <!-- ==================================================== -->
+
     <link name="${name}_base_link">
 
       <inertial>
-        <origin xyz="0 0 0.3705" rpy="0 0 0" />
+        <origin
+          xyz="0 0 ${height / 2.0}"
+          rpy="0 0 0" />
+
         <mass value="80.0" />
+
         <inertia
-          ixx="8.0" ixy="0.0" ixz="0.0"
-          iyy="8.0" iyz="0.0"
+          ixx="8.0"
+          ixy="0.0"
+          ixz="0.0"
+          iyy="8.0"
+          iyz="0.0"
           izz="4.0" />
       </inertial>
 
-      <!-- 地面底板 -->
+      <!-- 底板视觉：z = 0.000 ～ 0.050 -->
       <visual name="bottom_plate_visual">
-        <origin xyz="0 0 0.025" />
+
+        <origin
+          xyz="0 0 0.025"
+          rpy="0 0 0" />
+
         <geometry>
           <box size="0.60 0.60 0.05" />
         </geometry>
+
         <material name="${name}_bottom_color">
           <color rgba="0.15 0.15 0.15 1.0" />
         </material>
+
       </visual>
 
-      <collision name="bottom_plate_collision">
-        <origin xyz="0 0 0.025" />
-        <geometry>
-          <box size="0.60 0.60 0.05" />
-        </geometry>
-      </collision>
+      <!--
+        底板碰撞：z = 0.020 ～ 0.050
+        保留顶部和侧面碰撞，但不再与仓库地面接触。
+      -->
+      <!--
+        底板仅保留visual。
+        支架已经固定到world，不再与仓库地面发生接触求解。
+      -->
 
-      <!-- 支架立柱 -->
+      <!-- 立柱视觉：z = 0.050 ～ height-0.050 -->
       <visual name="column_visual">
-        <origin xyz="0 0 0.3705" />
+
+        <origin
+          xyz="0 0 ${height / 2.0}"
+          rpy="0 0 0" />
+
         <geometry>
-          <box size="0.35 0.35 0.641" />
+          <box
+            size="
+              0.35
+              0.35
+              ${column_visual_height}
+            " />
         </geometry>
+
         <material name="${name}_column_color">
           <color rgba="0.40 0.40 0.40 1.0" />
         </material>
+
       </visual>
 
+      <!--
+        立柱碰撞：
+        X、Y方向各缩小2 mm；
+        上下各留2 mm间隙。
+      -->
       <collision name="column_collision">
-        <origin xyz="0 0 0.3705" />
+
+        <origin
+          xyz="0 0 ${height / 2.0}"
+          rpy="0 0 0" />
+
         <geometry>
-          <box size="0.35 0.35 0.641" />
+          <box
+            size="
+              0.348
+              0.348
+              ${column_collision_height}
+            " />
         </geometry>
+
       </collision>
 
     </link>
 
-    <!-- 支架固定到世界坐标系 -->
-    <joint name="${name}_ground_joint" type="fixed">
+    <joint
+      name="${name}_ground_joint"
+      type="fixed">
+
       <parent link="${parent}" />
       <child link="${name}_base_link" />
-      <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}" />
+
+      <origin
+        xyz="${x} ${y} ${z}"
+        rpy="0 0 ${yaw}" />
+
     </joint>
 
-    <!-- 机械臂安装板 -->
+    <!-- ==================================================== -->
+    <!-- 顶部机械臂安装板                                     -->
+    <!-- mount_link位于安装板视觉上表面                       -->
+    <!-- ==================================================== -->
+
     <link name="${name}_mount_link">
 
       <inertial>
-        <origin xyz="0 0 -0.025" />
+
+        <origin
+          xyz="0 0 -0.025"
+          rpy="0 0 0" />
+
         <mass value="10.0" />
+
         <inertia
-          ixx="0.25" ixy="0.0" ixz="0.0"
-          iyy="0.25" iyz="0.0"
+          ixx="0.25"
+          ixy="0.0"
+          ixz="0.0"
+          iyy="0.25"
+          iyz="0.0"
           izz="0.40" />
+
       </inertial>
 
+      <!-- 顶板视觉：相对mount_link为-0.050 ～ 0.000 -->
       <visual name="mount_plate_visual">
-        <origin xyz="0 0 -0.025" />
+
+        <origin
+          xyz="0 0 -0.025"
+          rpy="0 0 0" />
+
         <geometry>
           <box size="0.50 0.50 0.05" />
         </geometry>
+
         <material name="${name}_mount_color">
           <color rgba="0.80 0.60 0.10 1.0" />
         </material>
+
       </visual>
 
-      <collision name="mount_plate_collision">
-        <origin xyz="0 0 -0.025" />
+      <!--
+        顶板碰撞：相对mount_link为-0.048 ～ -0.010
+        顶部10 mm视为机械臂螺栓安装接口，不进行接触求解，
+        避免机械臂底座碰撞与安装板发生初始重叠。
+      -->
+      <!--
+        顶板使用四块边框碰撞。
+        中央0.22 × 0.22 m区域用于机械臂安装，不参与接触求解。
+      -->
+
+      <collision name="mount_plate_front_collision">
+        <origin xyz="0 0.18 -0.030" rpy="0 0 0" />
         <geometry>
-          <box size="0.50 0.50 0.05" />
+          <box size="0.50 0.14 0.040" />
+        </geometry>
+      </collision>
+
+      <collision name="mount_plate_rear_collision">
+        <origin xyz="0 -0.18 -0.030" rpy="0 0 0" />
+        <geometry>
+          <box size="0.50 0.14 0.040" />
+        </geometry>
+      </collision>
+
+      <collision name="mount_plate_left_collision">
+        <origin xyz="0.18 0 -0.030" rpy="0 0 0" />
+        <geometry>
+          <box size="0.14 0.22 0.040" />
+        </geometry>
+      </collision>
+
+      <collision name="mount_plate_right_collision">
+        <origin xyz="-0.18 0 -0.030" rpy="0 0 0" />
+        <geometry>
+          <box size="0.14 0.22 0.040" />
         </geometry>
       </collision>
 
     </link>
 
-    <!-- 安装板固定到支架顶部 -->
-    <joint name="${name}_mount_joint" type="fixed">
+    <joint
+      name="${name}_mount_joint"
+      type="fixed">
+
       <parent link="${name}_base_link" />
       <child link="${name}_mount_link" />
-      <origin xyz="0 0 0.741" rpy="0 0 0" />
+
+      <origin
+        xyz="0 0 ${height}"
+        rpy="0 0 0" />
+
     </joint>
 
-    <!-- 保留支架固定链接，避免Gazebo将其合并后隐藏 -->
+    <!--
+      支架和机械臂在同一个Gazebo模型中。
+      这里开启支架链接的selfCollide，
+      使机械臂能够与立柱和顶板发生碰撞。
+    -->
     <gazebo reference="${name}_base_link">
+
       <preserveFixedJoint>true</preserveFixedJoint>
+      <selfCollide>true</selfCollide>
+
       <material>Gazebo/Grey</material>
-      <mu1>1.0</mu1>
-      <mu2>1.0</mu2>
-      <selfCollide>false</selfCollide>
+
+      <mu1>0.8</mu1>
+      <mu2>0.8</mu2>
+
     </gazebo>
-    <!-- 保留顶部安装板 -->
+
     <gazebo reference="${name}_mount_link">
+
       <preserveFixedJoint>true</preserveFixedJoint>
+      <selfCollide>true</selfCollide>
+
       <material>Gazebo/DarkGrey</material>
+
+      <mu1>0.8</mu1>
+      <mu2>0.8</mu2>
+
     </gazebo>
 
   </xacro:macro>
