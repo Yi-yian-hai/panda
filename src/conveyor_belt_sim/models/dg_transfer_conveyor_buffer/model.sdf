@@ -136,7 +136,9 @@
 
         <plugin name="transfer_buffer_plugin" filename="libros2_conveyorbelt_plugin.so" >
             <ros>
-                <namespace>transfer_buffer</namespace>
+                <namespace>/transfer_buffer</namespace>
+                <remapping>CONVEYORPOWER:=/transfer_buffer/CONVEYORPOWER</remapping>
+                <remapping>CONVEYORSTATE:=/transfer_buffer/CONVEYORSTATE</remapping>
             </ros>
             <max_velocity>0.2</max_velocity>
             <publish_rate>10</publish_rate>

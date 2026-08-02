@@ -136,7 +136,9 @@
 
         <plugin name="transfer_infeed_plugin" filename="libros2_conveyorbelt_plugin.so" >
             <ros>
-                <namespace>transfer_infeed</namespace>
+                <namespace>/transfer_infeed</namespace>
+                <remapping>CONVEYORPOWER:=/transfer_infeed/CONVEYORPOWER</remapping>
+                <remapping>CONVEYORSTATE:=/transfer_infeed/CONVEYORSTATE</remapping>
             </ros>
             <max_velocity>0.2</max_velocity>
             <publish_rate>10</publish_rate>

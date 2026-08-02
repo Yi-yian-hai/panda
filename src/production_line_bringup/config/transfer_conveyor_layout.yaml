@@ -1,0 +1,56 @@
+layout_version: 1
+
+# 所有坐标均相对于Gazebo的world坐标系。
+frame_id: world
+
+# 运输区中心与装配区中心之间的跨区主输送线。
+transfer_line:
+  description: "Robot1运输区至Robot2/Robot3装配区的三段式主输送线"
+
+  # 区域中心间距离约3.154588m。
+  zone_distance: 3.154588
+
+  # 单段输送带有效长度1.2m，相邻中心间距1.18m，
+  # 因而接口处保留约0.02m重叠。
+  segment_length: 1.200000
+  segment_center_spacing: 1.180000
+  total_effective_length: 3.560000
+
+  # 传送带运动方向为模型局部+Y。
+  # 区域连线几乎沿世界+Y，因此模型yaw接近0。
+  motion_direction: local_positive_y
+  model_yaw: -0.000184
+
+  segments:
+    infeed:
+      entity_name: dg_transfer_conveyor_infeed
+      model_name: dg_transfer_conveyor_infeed
+      namespace: transfer_infeed
+
+      pose:
+        x: -1.110997
+        y: -3.679276
+        z: 0.000000
+        yaw: -0.000184
+
+    buffer:
+      entity_name: dg_transfer_conveyor_buffer
+      model_name: dg_transfer_conveyor_buffer
+      namespace: transfer_buffer
+
+      pose:
+        x: -1.110780
+        y: -2.499276
+        z: 0.000000
+        yaw: -0.000184
+
+    outfeed:
+      entity_name: dg_transfer_conveyor_outfeed
+      model_name: dg_transfer_conveyor_outfeed
+      namespace: transfer_outfeed
+
+      pose:
+        x: -1.110563
+        y: -1.319276
+        z: 0.000000
+        yaw: -0.000184

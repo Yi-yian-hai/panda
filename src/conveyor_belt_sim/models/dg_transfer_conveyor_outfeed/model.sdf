@@ -136,7 +136,9 @@
 
         <plugin name="transfer_outfeed_plugin" filename="libros2_conveyorbelt_plugin.so" >
             <ros>
-                <namespace>transfer_outfeed</namespace>
+                <namespace>/transfer_outfeed</namespace>
+                <remapping>CONVEYORPOWER:=/transfer_outfeed/CONVEYORPOWER</remapping>
+                <remapping>CONVEYORSTATE:=/transfer_outfeed/CONVEYORSTATE</remapping>
             </ros>
             <max_velocity>0.2</max_velocity>
             <publish_rate>10</publish_rate>
