@@ -1,4 +1,0 @@
-[submodule "src/vendor/IFRA_ConveyorBelt"]
-	path = src/vendor/IFRA_ConveyorBelt
-	url = https://github.com/IFRA-Cranfield/IFRA_ConveyorBelt.git
-	branch = humble
