@@ -142,6 +142,16 @@ def generate_launch_description():
     spawn_buffer = conveyor_nodes["buffer"]
     spawn_outfeed = conveyor_nodes["outfeed"]
 
+    photoeye_control_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            str(
+                production_share
+                / "launch"
+                / "outfeed_photoeye_control.launch.py"
+            )
+        )
+    )
+
     spawn_buffer_after_infeed = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn_infeed,
@@ -156,6 +166,15 @@ def generate_launch_description():
             target_action=spawn_buffer,
             on_exit=[
                 spawn_outfeed,
+            ],
+        )
+    )
+
+    start_photoeye_after_outfeed = RegisterEventHandler(
+        OnProcessExit(
+            target_action=spawn_outfeed,
+            on_exit=[
+                photoeye_control_launch,
             ],
         )
     )
@@ -230,6 +249,7 @@ def generate_launch_description():
             summary,
             spawn_buffer_after_infeed,
             spawn_outfeed_after_buffer,
+            start_photoeye_after_outfeed,
             spawn_infeed_after_robot3_ready,
             wait_for_robot3_ready,
         ]

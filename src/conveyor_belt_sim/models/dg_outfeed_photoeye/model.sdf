@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="outfeed_photoeye">
+    <static>true</static>
+
+    <link name="photoeye_link">
+      <visual name="housing">
+        <geometry>
+          <box>
+            <size>0.04 0.04 0.08</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>0.8 0.1 0.1 1</ambient>
+          <diffuse>0.8 0.1 0.1 1</diffuse>
+        </material>
+      </visual>
+
+      <sensor name="photoeye" type="ray">
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <update_rate>30</update_rate>
+
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>1</samples>
+              <resolution>1</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>0</max_angle>
+            </horizontal>
+          </scan>
+
+          <range>
+            <min>0.02</min>
+            <max>0.55</max>
+            <resolution>0.001</resolution>
+          </range>
+        </ray>
+
+        <plugin
+          name="outfeed_photoeye_plugin"
+          filename="libgazebo_ros_ray_sensor.so">
+
+          <ros>
+            <namespace>/transfer_outfeed</namespace>
+            <remapping>~/out:=/transfer_outfeed/photoeye/range</remapping>
+          </ros>
+
+          <output_type>sensor_msgs/Range</output_type>
+          <frame_name>photoeye_link</frame_name>
+          <radiation_type>infrared</radiation_type>
+          <fov>0.01</fov>
+        </plugin>
+      </sensor>
+    </link>
+  </model>
+</sdf>
