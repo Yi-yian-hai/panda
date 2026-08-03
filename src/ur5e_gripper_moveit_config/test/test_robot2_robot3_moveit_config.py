@@ -78,3 +78,10 @@ def test_robot3_moveit_smoke_contract():
     assert "right_ur_manipulator" in text
     assert "setMaxVelocityScalingFactor(0.1)" in text
     assert "ROBOT3_SMOKE_PASS" in text
+
+
+def test_joint_state_filter_shutdown_is_clean():
+    script = ROOT / "scripts" / "robot2_robot3_joint_state_filter.py"
+    text = script.read_text(encoding="utf-8")
+    assert "except KeyboardInterrupt" in text
+    assert "if rclpy.ok()" in text
