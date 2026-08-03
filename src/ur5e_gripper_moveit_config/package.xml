@@ -55,4 +55,11 @@
   <exec_depend>ur5e_sence_description</exec_depend>
   <depend>rclcpp</depend>
   <depend>moveit_ros_planning_interface</depend>
+  <depend>gazebo_msgs</depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <depend>std_srvs</depend>
+  <depend>rclcpp_action</depend>
+  <depend>control_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
 </package>

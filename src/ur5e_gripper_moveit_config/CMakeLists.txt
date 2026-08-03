@@ -22,10 +22,6 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
-install(PROGRAMS
-  scripts/robot2_robot3_joint_state_filter.py
-  DESTINATION lib/\${PROJECT_NAME}
-)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -43,6 +39,7 @@ endif()
 
 install(PROGRAMS
   scripts/robot2_robot3_joint_state_filter.py
+  scripts/robot3_object_follower.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -57,6 +54,24 @@ ament_target_dependencies(
 )
 
 install(TARGETS robot3_moveit_smoke
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+find_package(rclcpp_action REQUIRED)
+find_package(control_msgs REQUIRED)
+find_package(gazebo_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
+
+add_executable(robot3_pick_mcb src/robot3_pick_mcb.cpp)
+ament_target_dependencies(robot3_pick_mcb
+  rclcpp rclcpp_action control_msgs gazebo_msgs
+  geometry_msgs std_msgs std_srvs
+  moveit_ros_planning_interface
+)
+
+install(TARGETS robot3_pick_mcb
   DESTINATION lib/${PROJECT_NAME}
 )
 

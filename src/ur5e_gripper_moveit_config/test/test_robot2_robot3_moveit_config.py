@@ -85,3 +85,29 @@ def test_joint_state_filter_shutdown_is_clean():
     text = script.read_text(encoding="utf-8")
     assert "except KeyboardInterrupt" in text
     assert "if rclpy.ok()" in text
+
+
+def test_robot3_pick_mcb_contract():
+    pick = ROOT / "src" / "robot3_pick_mcb.cpp"
+    follower = ROOT / "scripts" / "robot3_object_follower.py"
+    assert pick.is_file()
+    assert follower.is_file()
+    pick_text = pick.read_text(encoding="utf-8")
+    follower_text = follower.read_text(encoding="utf-8")
+    assert "right_ur_manipulator" in pick_text
+    assert "dg_mcb_outfeed_test" in pick_text
+    assert "0.08" in pick_text
+    assert "ROBOT3_PICK_PASS" in pick_text
+    assert "lock_robot3_mcb" in follower_text
+    assert "unlock_robot3_mcb" in follower_text
+
+
+def test_robot3_object_follower_offsets():
+    import importlib.util
+    script = ROOT / "scripts" / "robot3_object_follower.py"
+    assert script.is_file()
+    spec = importlib.util.spec_from_file_location("object_follower", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.compute_offset((1, 2, 3), (4, 6, 9)) == (3, 4, 6)
+    assert module.apply_offset((10, 20, 30), (3, 4, 6)) == (13, 24, 36)
