@@ -13,7 +13,7 @@
 - 实体 `dg_mcb_outfeed_test`，模型 `dg_mcb_2p`
 - 位姿 `-1.1106 -1.2000 0.7480 0 0 -0.000184`
 - 复位服务 `/production_line/reset_outfeed_auto_stop`
-- 出料带服务 `/transfer_outfeed/CONVEYORPOWER`，功率 `0.2`
+- 出料带服务 `/transfer_outfeed/CONVEYORPOWER`，功率 `15.0`
 - 就绪话题 `/production_line/robot3_pick_ready`
 - 距离 `<0.40 m`、连续 3 帧
 - 同一场景连续成功两次
@@ -54,7 +54,7 @@
 - Modify: `src/production_line_bringup/package.xml`
 
 - [ ] 检查 `/spawn_entity`、`/delete_entity`、皮带控制服务和复位服务。
-- [ ] 停带→删旧实体→复位→按固定位姿生成→等待 2 秒→功率 0.2。
+- [ ] 停带→删旧实体→复位→按固定位姿生成→等待 2 秒→功率 15.0。
 - [ ] 超时等待 `robot3_pick_ready=true`；成功返回 0，失败返回非零。
 - [ ] 执行 `bash -n`、构建和安装路径检查。
 - [ ] Commit: `feat: add repeatable outfeed MCB test script`

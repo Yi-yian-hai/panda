@@ -16,6 +16,7 @@ install(
 install(
   PROGRAMS
     scripts/spawn_electrical_showcase.sh
+    scripts/spawn_outfeed_mcb_test.sh
   DESTINATION lib/${PROJECT_NAME}
 )
 

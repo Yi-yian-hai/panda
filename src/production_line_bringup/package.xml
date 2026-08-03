@@ -24,6 +24,9 @@
     <build_type>ament_cmake</build_type>
   </export>
   <exec_depend>gazebo_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>conveyorbelt_msgs</exec_depend>
   <exec_depend>conveyor_belt_sim</exec_depend>
   <exec_depend>production_line_control</exec_depend>
 </package>
