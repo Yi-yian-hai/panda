@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <model name="dg_real_chint_sak25">
+    <static>true</static>
+
+    <link name="body">
+      <visual name="real_cad_visual">
+        <pose>
+          -0.000580000
+          -0.003250000
+          0.021200000
+          0 0 0
+        </pose>
+
+        <geometry>
+          <mesh>
+            <uri>model://dg_real_chint_sak25/meshes/model.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+
+        <material>
+          <ambient>0.10 0.38 0.90 1</ambient>
+          <diffuse>0.10 0.38 0.90 1</diffuse>
+          <specular>0.25 0.25 0.25 1</specular>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

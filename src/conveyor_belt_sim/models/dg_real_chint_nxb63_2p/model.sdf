@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <model name="dg_real_chint_nxb63_2p">
+    <static>true</static>
+
+    <link name="body">
+      <visual name="real_cad_visual">
+        <pose>
+          0.001100000
+          0.004921569
+          0.004450004
+          0 0 0
+        </pose>
+
+        <geometry>
+          <mesh>
+            <uri>model://dg_real_chint_nxb63_2p/meshes/model.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+
+        <material>
+          <ambient>0.94 0.94 0.92 1</ambient>
+          <diffuse>0.94 0.94 0.92 1</diffuse>
+          <specular>0.25 0.25 0.25 1</specular>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

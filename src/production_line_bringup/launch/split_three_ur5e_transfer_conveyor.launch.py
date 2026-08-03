@@ -197,12 +197,25 @@ def generate_launch_description():
         output="screen",
     )
 
+
+    electrical_showcase = ExecuteProcess(
+        cmd=[
+            "ros2",
+            "run",
+            "production_line_bringup",
+            "spawn_electrical_showcase.sh",
+        ],
+        name="spawn_electrical_showcase",
+        output="screen",
+    )
+
     spawn_infeed_after_robot3_ready = (
         RegisterEventHandler(
             OnProcessExit(
                 target_action=wait_for_robot3_ready,
                 on_exit=[
                     spawn_infeed,
+                    electrical_showcase,
                 ],
             )
         )

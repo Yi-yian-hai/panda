@@ -1,0 +1,131 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <model name="dg_terminal_strip_6">
+    <static>false</static>
+    <self_collide>false</self_collide>
+
+    <link name="body">
+      <inertial>
+        <pose>0 0 0.025 0 0 0</pose>
+        <mass>0.25</mass>
+
+        <inertia>
+          <ixx>0.0001</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00012</iyy>
+          <iyz>0</iyz>
+          <izz>0.0001</izz>
+        </inertia>
+      </inertial>
+
+
+      <collision name="main_collision">
+        <pose>0 0 0.025 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.064 0.055 0.050</size>
+          </box>
+        </geometry>
+
+        <surface>
+          <friction>
+            <ode>
+              <mu>1.8</mu>
+              <mu2>1.8</mu2>
+            </ode>
+          </friction>
+
+          <contact>
+            <ode>
+              <kp>100000</kp>
+              <kd>1</kd>
+            </ode>
+          </contact>
+        </surface>
+      </collision>
+
+      <visual name="carrier">
+        <pose>0 0 0.008 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.064 0.055 0.016</size>
+          </box>
+        </geometry>
+        <material><ambient>0.20 0.21 0.24 1</ambient><diffuse>0.20 0.21 0.24 1</diffuse></material>
+      </visual>
+      <visual name="end_left">
+        <pose>-0.029 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.052 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.27 0.27 0.30 1</ambient><diffuse>0.27 0.27 0.30 1</diffuse></material>
+      </visual>
+      <visual name="gray_1">
+        <pose>-0.020 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.050 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.67 0.68 0.70 1</ambient><diffuse>0.67 0.68 0.70 1</diffuse></material>
+      </visual>
+      <visual name="gray_2">
+        <pose>-0.012 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.050 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.67 0.68 0.70 1</ambient><diffuse>0.67 0.68 0.70 1</diffuse></material>
+      </visual>
+      <visual name="gray_3">
+        <pose>-0.004 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.050 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.67 0.68 0.70 1</ambient><diffuse>0.67 0.68 0.70 1</diffuse></material>
+      </visual>
+      <visual name="blue_1">
+        <pose>0.004 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.050 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.05 0.36 0.92 1</ambient><diffuse>0.05 0.36 0.92 1</diffuse></material>
+      </visual>
+      <visual name="blue_2">
+        <pose>0.012 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.050 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.05 0.36 0.92 1</ambient><diffuse>0.05 0.36 0.92 1</diffuse></material>
+      </visual>
+      <visual name="pe">
+        <pose>0.020 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.008 0.050 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.50 0.88 0.12 1</ambient><diffuse>0.50 0.88 0.12 1</diffuse></material>
+      </visual>
+      <visual name="end_right">
+        <pose>0.029 0 0.030 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.006 0.052 0.044</size>
+          </box>
+        </geometry>
+        <material><ambient>0.27 0.27 0.30 1</ambient><diffuse>0.27 0.27 0.30 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

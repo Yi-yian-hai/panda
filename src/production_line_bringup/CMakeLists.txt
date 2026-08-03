@@ -13,4 +13,10 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(
+  PROGRAMS
+    scripts/spawn_electrical_showcase.sh
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()

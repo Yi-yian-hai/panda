@@ -1,0 +1,115 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <model name="dg_mcb_2p">
+    <static>false</static>
+    <self_collide>false</self_collide>
+
+    <link name="body">
+      <inertial>
+        <pose>0 0 0.041 0 0 0</pose>
+        <mass>0.22</mass>
+
+        <inertia>
+          <ixx>0.00015</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00012</iyy>
+          <iyz>0</iyz>
+          <izz>8e-05</izz>
+        </inertia>
+      </inertial>
+
+
+      <collision name="main_collision">
+        <pose>0 0 0.041 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.036 0.070 0.082</size>
+          </box>
+        </geometry>
+
+        <surface>
+          <friction>
+            <ode>
+              <mu>1.8</mu>
+              <mu2>1.8</mu2>
+            </ode>
+          </friction>
+
+          <contact>
+            <ode>
+              <kp>100000</kp>
+              <kd>1</kd>
+            </ode>
+          </contact>
+        </surface>
+      </collision>
+
+      <visual name="white_body">
+        <pose>0 0 0.041 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.036 0.070 0.082</size>
+          </box>
+        </geometry>
+        <material><ambient>0.96 0.96 0.94 1</ambient><diffuse>0.96 0.96 0.94 1</diffuse></material>
+      </visual>
+      <visual name="front_label">
+        <pose>0 -0.0355 0.050 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.027 0.001 0.026</size>
+          </box>
+        </geometry>
+        <material><ambient>0.86 0.87 0.89 1</ambient><diffuse>0.86 0.87 0.89 1</diffuse></material>
+      </visual>
+      <visual name="blue_lever_left">
+        <pose>-0.009 -0.038 0.055 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.007 0.015</size>
+          </box>
+        </geometry>
+        <material><ambient>0.04 0.22 0.82 1</ambient><diffuse>0.04 0.22 0.82 1</diffuse></material>
+      </visual>
+      <visual name="blue_lever_right">
+        <pose>0.009 -0.038 0.055 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.007 0.015</size>
+          </box>
+        </geometry>
+        <material><ambient>0.04 0.22 0.82 1</ambient><diffuse>0.04 0.22 0.82 1</diffuse></material>
+      </visual>
+      <visual name="terminal_left">
+        <pose>-0.009 -0.020 0.083 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.004</radius>
+            <length>0.003</length>
+          </cylinder>
+        </geometry>
+        <material><ambient>0.45 0.45 0.48 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+      </visual>
+      <visual name="terminal_right">
+        <pose>0.009 -0.020 0.083 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.004</radius>
+            <length>0.003</length>
+          </cylinder>
+        </geometry>
+        <material><ambient>0.45 0.45 0.48 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+      </visual>
+      <visual name="din_hook">
+        <pose>0 0.036 0.018 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.026 0.006 0.018</size>
+          </box>
+        </geometry>
+        <material><ambient>0.28 0.28 0.31 1</ambient><diffuse>0.28 0.28 0.31 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>
