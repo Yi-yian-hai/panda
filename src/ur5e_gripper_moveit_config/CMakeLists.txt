@@ -22,6 +22,11 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(PROGRAMS
+  scripts/robot2_robot3_joint_state_filter.py
+  DESTINATION lib/\${PROJECT_NAME}
+)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
@@ -35,5 +40,10 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_robot2_robot3_moveit_config test/test_robot2_robot3_moveit_config.py TIMEOUT 90)
   ament_lint_auto_find_test_dependencies()
 endif()
+
+install(PROGRAMS
+  scripts/robot2_robot3_joint_state_filter.py
+  DESTINATION lib/${PROJECT_NAME}
+)
 
 ament_package()

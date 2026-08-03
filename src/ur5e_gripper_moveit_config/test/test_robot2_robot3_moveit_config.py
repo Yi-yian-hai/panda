@@ -57,3 +57,15 @@ def test_controller_mapping_contains_runtime_interfaces():
         "/robot3/right_gripper_controller",
     ):
         assert controller in text
+
+
+def test_joint_state_filter_keeps_only_robot2_and_robot3():
+    import importlib.util
+    script = ROOT / "scripts" / "robot2_robot3_joint_state_filter.py"
+    assert script.is_file()
+    spec = importlib.util.spec_from_file_location("joint_filter", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    names = ["shoulder_pan_joint", "left_elbow_joint", "right_wrist_3_joint"]
+    assert module.keep_indices(names) == [1, 2]
+    assert module.select_values([1.0, 2.0, 3.0], [1, 2], 3) == [2.0, 3.0]
