@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="robot2_robot3_moveit">
+
+  <xacro:arg name="robot2_x" default="0.0"/>
+  <xacro:arg name="robot2_y" default="0.0"/>
+  <xacro:arg name="robot2_yaw" default="0.0"/>
+  <xacro:arg name="robot3_x" default="0.0"/>
+  <xacro:arg name="robot3_y" default="0.0"/>
+  <xacro:arg name="robot3_yaw" default="0.0"/>
+  <xacro:arg name="initial_positions_file" default="$(find ur5e_gripper_moveit_config)/config/initial_positions.yaml"/>
+
+  <link name="world"/>
+
+  <xacro:include filename="$(find ur5e_gripper_moveit_config)/urdf/single_ur5e_gripper.urdf.xacro"/>
+  <xacro:include filename="$(find ur5e_sence_description)/urdf/stand.xacro"/>
+
+  <xacro:ur5e_stand
+    name="robot2_stand"
+    parent="world"
+    x="$(arg robot2_x)"
+    y="$(arg robot2_y)"
+    z="0.0"
+    yaw="$(arg robot2_yaw)"/>
+
+  <xacro:ur5e_gripper
+    name="left_ur"
+    prefix="left_"
+    parent="robot2_stand_mount_link"
+    initial_positions_file="$(arg initial_positions_file)">
+    <origin xyz="0 0 0.003" rpy="0 0 0"/>
+  </xacro:ur5e_gripper>
+
+  <xacro:ur5e_stand
+    name="robot3_stand"
+    parent="world"
+    x="$(arg robot3_x)"
+    y="$(arg robot3_y)"
+    z="0.0"
+    yaw="$(arg robot3_yaw)"/>
+
+  <xacro:ur5e_gripper
+    name="right_ur"
+    prefix="right_"
+    parent="robot3_stand_mount_link"
+    initial_positions_file="$(arg initial_positions_file)">
+    <origin xyz="0 0 0.003" rpy="0 0 0"/>
+  </xacro:ur5e_gripper>
+
+</robot>

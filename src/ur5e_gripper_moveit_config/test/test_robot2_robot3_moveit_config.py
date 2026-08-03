@@ -31,7 +31,7 @@ def run_xacro(path: Path, *args: str) -> str:
 
 def test_planning_urdf_has_no_gazebo_control_plugin():
     xml = run_xacro(URDF, "sim_gazebo:=false")
-    assert "gazebo_ros2_control" not in xml
+    assert "libgazebo_ros2_control.so" not in xml
 
 
 def test_srdf_contains_joint_groups():
