@@ -46,4 +46,18 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+find_package(rclcpp REQUIRED)
+find_package(moveit_ros_planning_interface REQUIRED)
+
+add_executable(robot3_moveit_smoke src/robot3_moveit_smoke.cpp)
+ament_target_dependencies(
+  robot3_moveit_smoke
+  rclcpp
+  moveit_ros_planning_interface
+)
+
+install(TARGETS robot3_moveit_smoke
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()

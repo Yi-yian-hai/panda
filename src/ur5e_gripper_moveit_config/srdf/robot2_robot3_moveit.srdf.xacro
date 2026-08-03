@@ -23,4 +23,6 @@
   <disable_collisions link1="robot3_stand_base_link" link2="robot3_stand_mount_link" reason="Adjacent"/>
   <disable_collisions link1="robot3_stand_mount_link" link2="right_base_link" reason="Adjacent"/>
 
+  <disable_collisions link1="left_robotiq_85_base_link" link2="left_wrist_3_link" reason="Adjacent"/>
+  <disable_collisions link1="right_robotiq_85_base_link" link2="right_wrist_3_link" reason="Adjacent"/>
 </robot>

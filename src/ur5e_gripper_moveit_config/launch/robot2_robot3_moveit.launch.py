@@ -5,8 +5,9 @@ from pathlib import Path
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import OpaqueFunction
-from launch.substitutions import Command, FindExecutable
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.conditions import IfCondition
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from ur_moveit_config.launch_common import load_yaml
@@ -125,8 +126,28 @@ def launch_setup(_context):
         ],
     )
 
-    return [joint_state_filter, move_group]
+    robot3_smoke = Node(
+        package="ur5e_gripper_moveit_config",
+        executable="robot3_moveit_smoke",
+        name="robot3_moveit_smoke",
+        output="screen",
+        condition=IfCondition(LaunchConfiguration("run_robot3_smoke")),
+        remappings=[
+            ("joint_states", "/robot2_robot3/joint_states"),
+        ],
+        parameters=[
+            robot_description,
+            robot_description_semantic,
+            kinematics_file,
+            {"use_sim_time": True},
+        ],
+    )
+
+    return [joint_state_filter, move_group, robot3_smoke]
 
 
 def generate_launch_description():
-    return LaunchDescription([OpaqueFunction(function=launch_setup)])
+    return LaunchDescription([
+        DeclareLaunchArgument("run_robot3_smoke", default_value="false"),
+        OpaqueFunction(function=launch_setup),
+    ])

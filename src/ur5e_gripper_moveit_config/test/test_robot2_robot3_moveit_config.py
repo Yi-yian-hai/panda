@@ -69,3 +69,12 @@ def test_joint_state_filter_keeps_only_robot2_and_robot3():
     names = ["shoulder_pan_joint", "left_elbow_joint", "right_wrist_3_joint"]
     assert module.keep_indices(names) == [1, 2]
     assert module.select_values([1.0, 2.0, 3.0], [1, 2], 3) == [2.0, 3.0]
+
+
+def test_robot3_moveit_smoke_contract():
+    source = ROOT / "src" / "robot3_moveit_smoke.cpp"
+    assert source.is_file()
+    text = source.read_text(encoding="utf-8")
+    assert "right_ur_manipulator" in text
+    assert "setMaxVelocityScalingFactor(0.1)" in text
+    assert "ROBOT3_SMOKE_PASS" in text
