@@ -4,9 +4,11 @@
 #include <memory>
 
 #include "conveyorbelt_msgs/srv/conveyor_belt_control.hpp"
+#include "production_line_control/outfeed_stop_state.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/range.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_srvs/srv/trigger.hpp"
 
 using namespace std::chrono_literals;
 
@@ -17,9 +19,7 @@ public:
     conveyorbelt_msgs::srv::ConveyorBeltControl;
 
   OutfeedAutoStop()
-  : Node("outfeed_auto_stop"),
-    detected_frames_(0),
-    triggered_(false)
+  : Node("outfeed_auto_stop")
   {
     range_sub_ = create_subscription<sensor_msgs::msg::Range>(
       "/transfer_outfeed/photoeye/range",
@@ -36,6 +36,15 @@ public:
       "/production_line/robot3_pick_ready",
       rclcpp::QoS(1).reliable().transient_local());
 
+    reset_service_ = create_service<std_srvs::srv::Trigger>(
+      "/production_line/reset_outfeed_auto_stop",
+      [this](
+        const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+        std::shared_ptr<std_srvs::srv::Trigger::Response> response)
+      {
+        resetCallback(response);
+      });
+
     publishReady(false);
 
     RCLCPP_INFO(
@@ -47,7 +56,7 @@ private:
   void rangeCallback(
     const sensor_msgs::msg::Range::SharedPtr msg)
   {
-    if (triggered_) {
+    if (stop_state_.triggered()) {
       return;
     }
 
@@ -56,25 +65,20 @@ private:
       msg->range >= msg->min_range &&
       msg->range < 0.40F;
 
-    if (!detected) {
-      detected_frames_ = 0;
-      return;
+    const bool newly_triggered =
+      stop_state_.observe(detected, 3U);
+
+    if (detected) {
+      RCLCPP_INFO(
+        get_logger(),
+        "检测距离：%.3f m，连续帧：%zu/3",
+        static_cast<double>(msg->range),
+        stop_state_.detectedFrames());
     }
 
-    ++detected_frames_;
-
-    RCLCPP_INFO(
-      get_logger(),
-      "检测距离：%.3f m，连续帧：%zu/3",
-      static_cast<double>(msg->range),
-      detected_frames_);
-
-    if (detected_frames_ < 3) {
-      return;
+    if (newly_triggered) {
+      stopOutfeed();
     }
-
-    triggered_ = true;
-    stopOutfeed();
   }
 
   void stopOutfeed()
@@ -130,14 +134,27 @@ private:
     ready_pub_->publish(msg);
   }
 
-  void resetDetection()
+  void resetCallback(
+    std::shared_ptr<std_srvs::srv::Trigger::Response> response)
   {
-    triggered_ = false;
-    detected_frames_ = 0;
+    stop_state_.reset();
+    publishReady(false);
+
+    response->success = true;
+    response->message = "outfeed auto-stop reset";
+
+    RCLCPP_INFO(
+      get_logger(),
+      "outfeed自动停车状态已复位");
   }
 
-  std::size_t detected_frames_;
-  bool triggered_;
+  void resetDetection()
+  {
+    stop_state_.reset();
+    publishReady(false);
+  }
+
+  production_line_control::OutfeedStopState stop_state_;
 
   rclcpp::Subscription<sensor_msgs::msg::Range>::SharedPtr
     range_sub_;
@@ -147,6 +164,9 @@ private:
 
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr
     ready_pub_;
+
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr
+    reset_service_;
 };
 
 int main(int argc, char ** argv)
