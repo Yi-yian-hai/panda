@@ -34,4 +34,25 @@ install(
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(
+  DIRECTORY include/
+  DESTINATION include
+)
+
+ament_export_include_directories(include)
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+
+  ament_add_gtest(
+    test_outfeed_stop_state
+    test/test_outfeed_stop_state.cpp
+  )
+
+  target_include_directories(
+    test_outfeed_stop_state
+    PRIVATE include
+  )
+endif()
+
 ament_package()
