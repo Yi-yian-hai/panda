@@ -1,0 +1,59 @@
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+URDF = ROOT / "urdf" / "robot2_robot3_moveit.urdf.xacro"
+SRDF = ROOT / "srdf" / "robot2_robot3_moveit.srdf.xacro"
+KINEMATICS = ROOT / "config" / "robot2_robot3_kinematics.yaml"
+CONTROLLERS = ROOT / "config" / "robot2_robot3_moveit_controllers.yaml"
+OMPL = ROOT / "config" / "robot2_robot3_ompl_planning.yaml"
+LAUNCH = ROOT / "launch" / "robot2_robot3_moveit.launch.py"
+
+def test_joint_moveit_files_exist():
+    expected = [URDF, SRDF, KINEMATICS, CONTROLLERS, OMPL, LAUNCH]
+    missing = [str(path.relative_to(ROOT)) for path in expected if not path.is_file()]
+    assert not missing, f"missing files: {missing}"
+
+
+def run_xacro(path: Path, *args: str) -> str:
+    if not path.is_file():
+        pytest.skip(f"{path.name} not created yet")
+    result = subprocess.run(
+        ["xacro", str(path), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout
+
+
+def test_planning_urdf_has_no_gazebo_control_plugin():
+    xml = run_xacro(URDF, "sim_gazebo:=false")
+    assert "gazebo_ros2_control" not in xml
+
+
+def test_srdf_contains_joint_groups():
+    xml = run_xacro(SRDF)
+    for group in (
+        "left_ur_manipulator",
+        "right_ur_manipulator",
+        "dual_arm",
+        "left_gripper",
+        "right_gripper",
+    ):
+        assert f"name=\"{group}\"" in xml
+
+
+def test_controller_mapping_contains_runtime_interfaces():
+    if not CONTROLLERS.is_file():
+        pytest.skip("controller mapping not created yet")
+    text = CONTROLLERS.read_text(encoding="utf-8")
+    for controller in (
+        "/robot2/left_ur5e_arm_controller",
+        "/robot2/left_gripper_controller",
+        "/robot3/right_ur5e_arm_controller",
+        "/robot3/right_gripper_controller",
+    ):
+        assert controller in text
