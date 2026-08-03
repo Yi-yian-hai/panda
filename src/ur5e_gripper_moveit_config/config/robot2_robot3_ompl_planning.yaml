@@ -1,0 +1,28 @@
+planner_configs:
+  RRTConnectkConfigDefault:
+    type: geometric::RRTConnect
+    range: 0.2
+
+left_ur_manipulator:
+  default_planner_config: RRTConnectkConfigDefault
+  planning_attempts: 5
+  planning_time: 5.0
+  longest_valid_segment_fraction: 0.005
+  planner_configs:
+    - RRTConnectkConfigDefault
+
+right_ur_manipulator:
+  default_planner_config: RRTConnectkConfigDefault
+  planning_attempts: 5
+  planning_time: 5.0
+  longest_valid_segment_fraction: 0.005
+  planner_configs:
+    - RRTConnectkConfigDefault
+
+dual_arm:
+  default_planner_config: RRTConnectkConfigDefault
+  planning_attempts: 5
+  planning_time: 5.0
+  longest_valid_segment_fraction: 0.005
+  planner_configs:
+    - RRTConnectkConfigDefault
