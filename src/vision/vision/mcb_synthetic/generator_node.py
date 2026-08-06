@@ -268,6 +268,64 @@ def attempt_seed(plan, attempt):
     return int(plan.scene_seed) + retry * 1000003
 
 
+def camera_facing_plate_rpy(view_unit):
+    """Return RPY whose local +Y plate normal faces the camera."""
+
+    values = tuple(
+        float(value)
+        for value in view_unit
+    )
+
+    if (
+        len(values) != 3
+        or not all(
+            math.isfinite(value)
+            for value in values
+        )
+    ):
+        raise ValueError(
+            "view_unit must contain three finite values"
+        )
+
+    norm = math.sqrt(
+        sum(value * value for value in values)
+    )
+
+    if norm <= 1e-12:
+        raise ValueError(
+            "view_unit must be non-zero"
+        )
+
+    unit_x, unit_y, unit_z = (
+        value / norm
+        for value in values
+    )
+
+    horizontal_norm = math.hypot(
+        unit_x,
+        unit_y,
+    )
+
+    if horizontal_norm <= 1e-12:
+        yaw = 0.0
+    else:
+        # Local +Y is the thin-axis normal of the plate.
+        yaw = math.atan2(
+            -unit_x,
+            unit_y,
+        )
+
+    roll = math.asin(
+        max(
+            -1.0,
+            min(1.0, unit_z),
+        )
+    )
+
+    return roll, 0.0, yaw
+
+
+
 def sample_handler_name(plan):
     if (
         plan.sample_kind == "positive"
@@ -1503,12 +1561,12 @@ def create_generator_node_class():
                 view_unit[0] / horizontal_norm,
                 0.0,
             )
-            plate_yaw = (
-                math.atan2(
-                    view_unit[1],
-                    view_unit[0],
-                )
-                - math.pi / 2.0
+            (
+                plate_roll,
+                plate_pitch,
+                plate_yaw,
+            ) = camera_facing_plate_rpy(
+                view_unit
             )
 
             baseline_depth_raw = (
@@ -1563,8 +1621,8 @@ def create_generator_node_class():
                 )
                 occluder_pose = ScenePose.from_rpy(
                     occluder_center,
-                    0.0,
-                    0.0,
+                    plate_roll,
+                    plate_pitch,
                     plate_yaw + specification.yaw_rad,
                 )
                 self._spawn_dataset_entity(

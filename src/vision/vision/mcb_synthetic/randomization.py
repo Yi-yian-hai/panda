@@ -139,19 +139,41 @@ def sample_extreme_occluders(
         maximum_coverage,
     )
 
-    target_width = max(target_size[0], target_size[1])
+    # The target can rotate around world Z. Its apparent lateral
+    # span can therefore approach the XY diagonal rather than merely
+    # max(size_x, size_y).
+    target_width = math.hypot(
+        target_size[0],
+        target_size[1],
+    )
     target_height = target_size[2]
     covered_span = target_width * coverage
-    segment_width = covered_span / float(count)
+
+    nominal_segment_width = (
+        covered_span / float(count)
+    )
+
+    # Adjacent plates must overlap. Plates that only touch in their
+    # nominal pose expose gaps after the allowed yaw perturbation.
+    overlap_margin = max(
+        0.002,
+        target_width * 0.03,
+    )
+
+    plate_width = (
+        nominal_segment_width
+        + overlap_margin
+    )
+
     start_lateral = (
         -covered_span / 2.0
-        + segment_width / 2.0
+        + nominal_segment_width / 2.0
     )
 
     occluders = []
     for index in range(count):
         size = (
-            segment_width,
+            plate_width,
             randomizer.uniform(0.010, 0.016),
             max(
                 target_height
@@ -160,7 +182,8 @@ def sample_extreme_occluders(
             ),
         )
         offset = (
-            start_lateral + index * segment_width,
+            start_lateral
+            + index * nominal_segment_width,
             randomizer.uniform(-0.004, 0.004),
         )
         rgba = (

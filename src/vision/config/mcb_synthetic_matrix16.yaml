@@ -1,0 +1,36 @@
+profile_name: "mcb_v3_matrix16"
+plan_profile: "trial_800"
+random_seed: 20260805
+
+samples:
+  - {index: 4, sample_id: "mcb_000004", split: "test", sample_kind: "positive", pose_mode: "upright"}
+  - {index: 5, sample_id: "mcb_000005", split: "train", sample_kind: "positive", pose_mode: "upright"}
+  - {index: 6, sample_id: "mcb_000006", split: "val", sample_kind: "positive", pose_mode: "upright"}
+  - {index: 1, sample_id: "mcb_000001", split: "train", sample_kind: "positive", pose_mode: "sideways"}
+  - {index: 3, sample_id: "mcb_000003", split: "train", sample_kind: "positive", pose_mode: "sideways"}
+  - {index: 24, sample_id: "mcb_000024", split: "train", sample_kind: "positive", pose_mode: "inverted"}
+  - {index: 12, sample_id: "mcb_000012", split: "train", sample_kind: "hard_negative", negative_kind: "empty_scene"}
+  - {index: 37, sample_id: "mcb_000037", split: "train", sample_kind: "hard_negative", negative_kind: "empty_scene"}
+  - {index: 0, sample_id: "mcb_000000", split: "train", sample_kind: "hard_negative", negative_kind: "industrial_clutter"}
+  - {index: 10, sample_id: "mcb_000010", split: "train", sample_kind: "hard_negative", negative_kind: "industrial_clutter"}
+  - {index: 95, sample_id: "mcb_000095", split: "val", sample_kind: "hard_negative", negative_kind: "similar_object", similar_object_source: "geometry"}
+  - {index: 103, sample_id: "mcb_000103", split: "train", sample_kind: "hard_negative", negative_kind: "similar_object", similar_object_source: "geometry"}
+  - {index: 82, sample_id: "mcb_000082", split: "train", sample_kind: "hard_negative", negative_kind: "similar_object", similar_object_source: "industrial_model"}
+  - {index: 116, sample_id: "mcb_000116", split: "train", sample_kind: "hard_negative", negative_kind: "similar_object", similar_object_source: "industrial_model"}
+  - {index: 2, sample_id: "mcb_000002", split: "train", sample_kind: "hard_negative", negative_kind: "extreme_occlusion"}
+  - {index: 78, sample_id: "mcb_000078", split: "val", sample_kind: "hard_negative", negative_kind: "extreme_occlusion"}
+
+expected:
+  total: 16
+  split_counts: {train: 12, val: 3, test: 1}
+  positive: 6
+  hard_negative: 10
+  pose_counts: {upright: 3, sideways: 2, inverted: 1}
+  negative_counts:
+    empty_scene: 2
+    industrial_clutter: 2
+    similar_object: 4
+    extreme_occlusion: 2
+  similar_source_counts:
+    geometry: 2
+    industrial_model: 2
