@@ -373,6 +373,39 @@ def build_v3_identity(plan, attempt):
         ),
     }
 
+def wait_for_transform(
+    lookup,
+    timeout_sec,
+    retryable_exceptions,
+    pause_sec=0.02,
+    monotonic_fn=time.monotonic,
+    sleep_fn=time.sleep,
+):
+    # Retry while TransformListener fills this process-local TF buffer.
+    timeout = float(timeout_sec)
+    pause = float(pause_sec)
+
+    if timeout <= 0.0:
+        raise ValueError("timeout_sec must be positive")
+    if pause <= 0.0:
+        raise ValueError("pause_sec must be positive")
+
+    deadline = monotonic_fn() + timeout
+    last_exception = None
+
+    while True:
+        try:
+            return lookup()
+        except retryable_exceptions as exc:
+            last_exception = exc
+
+        remaining = deadline - monotonic_fn()
+        if remaining <= 0.0:
+            raise last_exception
+
+        sleep_fn(min(pause, remaining))
+
+
 def create_generator_node_class():
     """Create the ROS Node class lazily so pure tests do not require ROS."""
 
@@ -490,9 +523,14 @@ def create_generator_node_class():
 
         def _lookup_transform(self):
             try:
-                return self._tf_buffer.lookup_transform(
-                    self._string('camera_frame'), self._string('world_frame'),
-                    rclpy.time.Time(),
+                return wait_for_transform(
+                    lambda: self._tf_buffer.lookup_transform(
+                        self._string('camera_frame'),
+                        self._string('world_frame'),
+                        rclpy.time.Time(),
+                    ),
+                    self._number('service_wait_timeout_sec'),
+                    (TransformException,),
                 )
             except TransformException as exc:
                 raise GenerationError('TF_UNAVAILABLE', str(exc)) from exc
