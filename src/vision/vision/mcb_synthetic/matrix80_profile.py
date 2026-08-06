@@ -131,27 +131,27 @@ def select_matrix80_plans(plans):
 
 
 def _profile_sample(plan):
-    record = {
-        "index": int(plan.sample_index),
+    return {
+        "sample_index": int(plan.sample_index),
         "sample_id": str(plan.sample_id),
         "split": str(plan.split),
         "sample_kind": str(plan.sample_kind),
+        "pose_mode": (
+            None
+            if plan.pose_mode is None
+            else str(plan.pose_mode)
+        ),
+        "negative_kind": (
+            None
+            if plan.negative_kind is None
+            else str(plan.negative_kind)
+        ),
+        "similar_object_source": (
+            None
+            if plan.similar_object_source is None
+            else str(plan.similar_object_source)
+        ),
     }
-
-    if plan.pose_mode is not None:
-        record["pose_mode"] = str(plan.pose_mode)
-
-    if plan.negative_kind is not None:
-        record["negative_kind"] = str(
-            plan.negative_kind
-        )
-
-    if plan.similar_object_source is not None:
-        record["similar_object_source"] = str(
-            plan.similar_object_source
-        )
-
-    return record
 
 
 def _expected_summary(selected):

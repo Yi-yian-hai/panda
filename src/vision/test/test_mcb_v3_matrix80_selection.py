@@ -128,5 +128,49 @@ class TestMatrix80Selection(unittest.TestCase):
             )
 
 
+class TestMatrix80MaterializedConfig(unittest.TestCase):
+
+    def test_materialized_yaml_matches_deterministic_profile(self):
+        import yaml
+
+        package = Path(__file__).resolve().parents[1]
+        profile_path = package / "config" / "mcb_synthetic_matrix80.yaml"
+        profile = yaml.safe_load(
+            profile_path.read_text(encoding="utf-8")
+        )
+
+        plans = build_trial_plans(20260805)
+        validate_matrix80_profile(profile, plans)
+
+        self.assertEqual(profile["profile_name"], "mcb_v3_matrix80")
+        self.assertEqual(profile["plan_profile"], "trial_800")
+        self.assertEqual(profile["random_seed"], 20260805)
+        self.assertEqual(profile["batch_size"], 10)
+        self.assertEqual(profile["batch_count"], 8)
+        self.assertEqual(profile["expected"]["total"], 80)
+        self.assertEqual(len(profile["samples"]), 80)
+
+        required_fields = {
+            "sample_index",
+            "sample_id",
+            "split",
+            "sample_kind",
+            "pose_mode",
+            "negative_kind",
+            "similar_object_source",
+        }
+
+        for sample in profile["samples"]:
+            self.assertTrue(required_fields.issubset(sample))
+
+        self.assertEqual(
+            [item["sample_index"] for item in profile["samples"]],
+            sorted(item["sample_index"] for item in profile["samples"]),
+        )
+        self.assertEqual(
+            len({item["sample_id"] for item in profile["samples"]}),
+            80,
+        )
+
 if __name__ == "__main__":
     unittest.main()
