@@ -46,8 +46,14 @@ from .sampling import (
 from .randomization import (
     estimate_dataset_storage,
     occluder_box_sdf,
+    sample_extreme_occluders,
     sample_scene_randomization,
     validate_requested_sample_count,
+)
+from .visibility import (
+    depth_array_to_metres,
+    measure_depth_visibility,
+    validate_extreme_occlusion,
 )
 from .types import CameraModel, ScenePose, quaternion_matrix, rotate_point
 
@@ -370,6 +376,14 @@ def create_generator_node_class():
                 'lighting_randomization_enabled': True,
                 'occlusion_randomization_enabled': True,
                 'maximum_occluders': 2,
+                'extreme_minimum_occluders': 2,
+                'extreme_maximum_occluders': 3,
+                'extreme_minimum_geometric_coverage': 0.90,
+                'extreme_maximum_geometric_coverage': 0.98,
+                'extreme_minimum_valid_depth_fraction': 0.60,
+                'extreme_maximum_visible_fraction': 0.15,
+                'extreme_depth_tolerance_m': 0.008,
+                'extreme_mask_erosion_pixels': 1,
             }
             for name, value in defaults.items():
                 self.declare_parameter(name, value)
@@ -976,19 +990,27 @@ def create_generator_node_class():
             attempt,
             writer,
             scene_details,
+            captured_pair=None,
+            visibility_details=None,
         ):
-            """Capture one hard negative and commit a zero-byte label."""
-
-            scene_stamp = capture_scene_change_stamp(
-                self.get_clock()
-            )
-            self._capture.scene_changed(scene_stamp)
-            (
-                rgb_message,
-                depth_message,
-            ) = self._capture.wait(
-                self._number("frame_wait_timeout_sec")
-            )
+            # Capture or reuse one hard-negative frame pair.
+            if captured_pair is None:
+                scene_stamp = capture_scene_change_stamp(
+                    self.get_clock()
+                )
+                self._capture.scene_changed(scene_stamp)
+                (
+                    rgb_message,
+                    depth_message,
+                ) = self._capture.wait(
+                    self._number("frame_wait_timeout_sec")
+                )
+            else:
+                if len(captured_pair) != 2:
+                    raise GenerationError(
+                        "INVALID_CAPTURED_PAIR"
+                    )
+                rgb_message, depth_message = captured_pair
 
             augmentation_plan = sample_augmentation(
                 AugmentationConfig(),
@@ -1014,6 +1036,18 @@ def create_generator_node_class():
                 **build_v3_identity(plan, attempt),
                 "seed": attempt_seed(plan, attempt),
             }
+            if visibility_details is None:
+                visibility_metadata = {
+                    "occlusion_mode": plan.negative_kind,
+                    "estimated_visible_fraction": None,
+                    "estimate_quality":
+                        "hard_negative_no_target",
+                }
+            else:
+                visibility_metadata = dict(
+                    visibility_details
+                )
+
             metadata = {
                 "schema_version": 2,
                 **identity,
@@ -1057,12 +1091,7 @@ def create_generator_node_class():
                         ),
                     "scene": scene_details,
                 },
-                "visibility": {
-                    "occlusion_mode": plan.negative_kind,
-                    "estimated_visible_fraction": None,
-                    "estimate_quality":
-                        "hard_negative_no_target",
-                },
+                "visibility": visibility_metadata,
             }
             ensure_json_finite(metadata)
 
@@ -1318,12 +1347,333 @@ def create_generator_node_class():
             model_xml,
             writer,
         ):
-            raise GenerationError(
-                "EXTREME_OCCLUSION_REQUIRES_TWO_PASS",
+            # Baseline first, then save only a depth-confirmed occluded frame.
+            import numpy as np
+
+            seed = attempt_seed(plan, attempt)
+            sampled = sample_pose_mode(
+                self._sampling_config(),
+                PoseModeConfig(),
+                "upright",
+                seed,
+            )
+            origin_z = plane_safe_origin_z(
+                geometry.local_corners_8,
+                sampled.quaternion_world,
+                self._number("working_plane_z"),
+                self._number("plane_clearance_m"),
+            )
+            pose = ScenePose.from_rpy(
                 (
-                    "Task 8 must verify baseline "
-                    "and occluded depth before commit"
+                    sampled.position_world[0],
+                    sampled.position_world[1],
+                    origin_z,
                 ),
+                sampled.roll_rad,
+                sampled.pitch_rad,
+                sampled.yaw_rad,
+            )
+            self._spawn_target(model_xml, pose)
+            self._set_target_pose(pose)
+
+            baseline_stamp = capture_scene_change_stamp(
+                self.get_clock()
+            )
+            self._capture.scene_changed(baseline_stamp)
+            (
+                unused_baseline_rgb,
+                baseline_depth_message,
+            ) = self._capture.wait(
+                self._number("frame_wait_timeout_sec")
+            )
+
+            camera_info = self._camera_info
+            transform_stamped = self._lookup_transform()
+            truth_pose = self._truth_pose()
+            truth_position = _position_tuple(
+                truth_pose.position
+            )
+            truth_quaternion = _quaternion_tuple(
+                truth_pose.orientation
+            )
+            truth_rpy = _rpy_from_quaternion(
+                truth_quaternion
+            )
+            truth_scene_pose = ScenePose(
+                truth_position,
+                truth_quaternion,
+                *truth_rpy,
+            )
+            camera = CameraModel(
+                int(camera_info.width),
+                int(camera_info.height),
+                float(camera_info.k[0]),
+                float(camera_info.k[4]),
+                float(camera_info.k[2]),
+                float(camera_info.k[5]),
+                camera_info.distortion_model,
+                self._string("camera_frame"),
+            )
+            world_to_camera = _transform_matrix(
+                transform_stamped.transform
+            )
+            projection = project_model_geometry(
+                geometry,
+                truth_scene_pose,
+                world_to_camera,
+                camera,
+            )
+            validate_projection_for_sample(
+                projection,
+                bool(
+                    self.get_parameter(
+                        "require_full_obb_inside_image"
+                    ).value
+                ),
+                self._number(
+                    "minimum_projected_area_px"
+                ),
+            )
+
+            center_offset = rotate_point(
+                geometry.local_bbox_center_m,
+                truth_quaternion,
+            )
+            target_center = tuple(
+                truth_position[index] + center_offset[index]
+                for index in range(3)
+            )
+            rotation = tuple(
+                tuple(
+                    world_to_camera[row][column]
+                    for column in range(3)
+                )
+                for row in range(3)
+            )
+            translation = tuple(
+                world_to_camera[row][3]
+                for row in range(3)
+            )
+            camera_world = tuple(
+                -sum(
+                    rotation[row][column]
+                    * translation[row]
+                    for row in range(3)
+                )
+                for column in range(3)
+            )
+            view_vector = tuple(
+                camera_world[index] - target_center[index]
+                for index in range(3)
+            )
+            view_distance = math.sqrt(
+                sum(value * value for value in view_vector)
+            )
+            if (
+                not math.isfinite(view_distance)
+                or view_distance <= 0.05
+            ):
+                raise GenerationError(
+                    "CAMERA_TARGET_GEOMETRY_INVALID"
+                )
+            view_unit = tuple(
+                value / view_distance
+                for value in view_vector
+            )
+            horizontal_norm = math.hypot(
+                view_unit[0],
+                view_unit[1],
+            )
+            if horizontal_norm <= 1e-6:
+                raise GenerationError(
+                    "CAMERA_VIEW_DIRECTION_INVALID"
+                )
+            right_unit = (
+                -view_unit[1] / horizontal_norm,
+                view_unit[0] / horizontal_norm,
+                0.0,
+            )
+            plate_yaw = (
+                math.atan2(
+                    view_unit[1],
+                    view_unit[0],
+                )
+                - math.pi / 2.0
+            )
+
+            baseline_depth_raw = (
+                self._bridge.imgmsg_to_cv2(
+                    baseline_depth_message,
+                    desired_encoding="passthrough",
+                )
+            )
+            try:
+                baseline_depth_m = depth_array_to_metres(
+                    np.asarray(baseline_depth_raw),
+                    baseline_depth_message.encoding,
+                )
+                extreme = sample_extreme_occluders(
+                    seed,
+                    geometry.size_m,
+                    minimum_count=self._integer(
+                        "extreme_minimum_occluders"
+                    ),
+                    maximum_count=self._integer(
+                        "extreme_maximum_occluders"
+                    ),
+                    minimum_coverage=self._number(
+                        "extreme_minimum_geometric_coverage"
+                    ),
+                    maximum_coverage=self._number(
+                        "extreme_maximum_geometric_coverage"
+                    ),
+                )
+            except ValueError as exc:
+                raise GenerationError(str(exc)) from exc
+
+            entities = []
+            front_offset_m = min(
+                0.055,
+                max(0.025, view_distance * 0.08),
+            )
+            for specification in extreme.occluders:
+                lateral_m, vertical_m = (
+                    specification.offset_xy_m
+                )
+                occluder_center = (
+                    target_center[0]
+                    + view_unit[0] * front_offset_m
+                    + right_unit[0] * lateral_m,
+                    target_center[1]
+                    + view_unit[1] * front_offset_m
+                    + right_unit[1] * lateral_m,
+                    target_center[2]
+                    + view_unit[2] * front_offset_m
+                    + vertical_m,
+                )
+                occluder_pose = ScenePose.from_rpy(
+                    occluder_center,
+                    0.0,
+                    0.0,
+                    plate_yaw + specification.yaw_rad,
+                )
+                self._spawn_dataset_entity(
+                    specification.name,
+                    occluder_box_sdf(
+                        specification.size_m,
+                        specification.rgba,
+                    ),
+                    occluder_pose,
+                    "EXTREME_OCCLUDER_SPAWN_FAILED",
+                )
+                entities.append(
+                    {
+                        "name": specification.name,
+                        "size_m": list(
+                            specification.size_m
+                        ),
+                        "offset_lateral_m": lateral_m,
+                        "offset_vertical_m": vertical_m,
+                        "front_offset_m": front_offset_m,
+                        "yaw_rad":
+                            specification.yaw_rad,
+                        "rgba": list(
+                            specification.rgba
+                        ),
+                    }
+                )
+
+            occluded_stamp = capture_scene_change_stamp(
+                self.get_clock()
+            )
+            self._capture.scene_changed(occluded_stamp)
+            (
+                occluded_rgb_message,
+                occluded_depth_message,
+            ) = self._capture.wait(
+                self._number("frame_wait_timeout_sec")
+            )
+            occluded_depth_raw = (
+                self._bridge.imgmsg_to_cv2(
+                    occluded_depth_message,
+                    desired_encoding="passthrough",
+                )
+            )
+            try:
+                occluded_depth_m = depth_array_to_metres(
+                    np.asarray(occluded_depth_raw),
+                    occluded_depth_message.encoding,
+                )
+                measured = measure_depth_visibility(
+                    baseline_depth_m,
+                    occluded_depth_m,
+                    projection.convex_hull_pixel,
+                    depth_tolerance_m=self._number(
+                        "extreme_depth_tolerance_m"
+                    ),
+                    minimum_valid_fraction=self._number(
+                        "extreme_minimum_valid_depth_fraction"
+                    ),
+                    erosion_pixels=self._integer(
+                        "extreme_mask_erosion_pixels"
+                    ),
+                )
+                validate_extreme_occlusion(
+                    len(extreme.occluders),
+                    extreme.geometric_coverage_fraction,
+                    measured,
+                    minimum_occluders=self._integer(
+                        "extreme_minimum_occluders"
+                    ),
+                    minimum_geometric_coverage=self._number(
+                        "extreme_minimum_geometric_coverage"
+                    ),
+                    maximum_visible_fraction=self._number(
+                        "extreme_maximum_visible_fraction"
+                    ),
+                )
+            except ValueError as exc:
+                raise GenerationError(str(exc)) from exc
+
+            scene_details = {
+                "handler": "extreme_occlusion",
+                "target_pose_world": {
+                    "position": list(truth_position),
+                    "quaternion_xyzw": list(
+                        truth_quaternion
+                    ),
+                },
+                "camera_position_world": list(
+                    camera_world
+                ),
+                "entities": entities,
+            }
+            visibility_details = {
+                "occlusion_mode":
+                    "extreme_depth_confirmed",
+                "occluder_count":
+                    len(extreme.occluders),
+                "geometric_coverage_fraction":
+                    extreme.geometric_coverage_fraction,
+                "valid_depth_fraction":
+                    measured.valid_depth_fraction,
+                "measured_visible_fraction":
+                    measured.measured_visible_fraction,
+                "depth_tolerance_m": self._number(
+                    "extreme_depth_tolerance_m"
+                ),
+                "estimate_quality": "depth_confirmed",
+            }
+            return self._capture_negative_sample(
+                plan,
+                attempt,
+                writer,
+                scene_details,
+                captured_pair=(
+                    occluded_rgb_message,
+                    occluded_depth_message,
+                ),
+                visibility_details=visibility_details,
             )
 
         def run(self):

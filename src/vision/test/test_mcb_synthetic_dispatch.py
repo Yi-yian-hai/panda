@@ -96,5 +96,72 @@ class TestV3Dispatch(unittest.TestCase):
             sample_handler_name(invalid)
 
 
+class TestExtremeOccluderPlanning(unittest.TestCase):
+
+    def helper(self):
+        from vision.mcb_synthetic import randomization
+
+        self.assertTrue(
+            hasattr(
+                randomization,
+                "sample_extreme_occluders",
+            ),
+            "sample_extreme_occluders must exist",
+        )
+        return randomization.sample_extreme_occluders
+
+    def test_same_seed_is_deterministic_and_within_bounds(self):
+        from vision.mcb_synthetic.gazebo_client import (
+            DATASET_OCCLUDER_PREFIX,
+        )
+
+        sample = self.helper()
+        first = sample(
+            20260806,
+            (0.10, 0.06, 0.03),
+        )
+        second = sample(
+            20260806,
+            (0.10, 0.06, 0.03),
+        )
+
+        self.assertEqual(first, second)
+        self.assertIn(len(first.occluders), (2, 3))
+        self.assertGreaterEqual(
+            first.geometric_coverage_fraction,
+            0.90,
+        )
+        self.assertLessEqual(
+            first.geometric_coverage_fraction,
+            0.98,
+        )
+        self.assertEqual(
+            [item.name for item in first.occluders],
+            [
+                DATASET_OCCLUDER_PREFIX + str(index)
+                for index in range(len(first.occluders))
+            ],
+        )
+
+    def test_invalid_count_or_coverage_bounds_are_rejected(self):
+        sample = self.helper()
+
+        with self.assertRaises(ValueError):
+            sample(
+                1,
+                (0.10, 0.06, 0.03),
+                minimum_count=1,
+            )
+        with self.assertRaises(ValueError):
+            sample(
+                1,
+                (0.10, 0.06, 0.03),
+                minimum_coverage=0.99,
+                maximum_coverage=0.98,
+            )
+
+
+
+
 if __name__ == "__main__":
     unittest.main()

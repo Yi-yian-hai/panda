@@ -23,6 +23,13 @@ class SceneRandomization:
     occlusion_mode: str
 
 
+@dataclass(frozen=True)
+class ExtremeOccluderPlan:
+    # Deterministic 2-3 box proposal for extreme occlusion.
+    occluders: tuple
+    geometric_coverage_fraction: float
+
+
 def _finite_tuple(values, length, name):
     result = tuple(float(value) for value in values)
     if len(result) != length or not all(math.isfinite(value) for value in result):
@@ -74,6 +81,112 @@ def sample_scene_randomization(seed, lighting_enabled, occlusion_enabled, maximu
             size, offset, randomizer.uniform(-math.pi, math.pi), rgba,
         ))
     return SceneRandomization(lighting, tuple(occluders), 'none' if not occluders else 'partial_box')
+
+
+
+def sample_extreme_occluders(
+    seed,
+    target_size_m,
+    minimum_count=2,
+    maximum_count=3,
+    minimum_coverage=0.90,
+    maximum_coverage=0.98,
+):
+    # Plan target-overlapping plates; depth comparison is the final gate.
+    target_size = _finite_tuple(
+        target_size_m,
+        3,
+        "target_size_m",
+    )
+    if any(value <= 0.0 for value in target_size):
+        raise ValueError(
+            "target_size_m must be positive"
+        )
+
+    minimum_count = int(minimum_count)
+    maximum_count = int(maximum_count)
+    if (
+        minimum_count < 2
+        or maximum_count > 3
+        or minimum_count > maximum_count
+    ):
+        raise ValueError(
+            "extreme occluder count must stay in [2, 3]"
+        )
+
+    minimum_coverage = float(minimum_coverage)
+    maximum_coverage = float(maximum_coverage)
+    if (
+        not math.isfinite(minimum_coverage)
+        or not math.isfinite(maximum_coverage)
+        or minimum_coverage < 0.0
+        or maximum_coverage > 1.0
+        or minimum_coverage > maximum_coverage
+    ):
+        raise ValueError(
+            "coverage bounds must satisfy 0 <= min <= max <= 1"
+        )
+
+    randomizer = random.Random(
+        int(seed) ^ 0x45585452
+    )
+    count = randomizer.randint(
+        minimum_count,
+        maximum_count,
+    )
+    coverage = randomizer.uniform(
+        minimum_coverage,
+        maximum_coverage,
+    )
+
+    target_width = max(target_size[0], target_size[1])
+    target_height = target_size[2]
+    covered_span = target_width * coverage
+    segment_width = covered_span / float(count)
+    start_lateral = (
+        -covered_span / 2.0
+        + segment_width / 2.0
+    )
+
+    occluders = []
+    for index in range(count):
+        size = (
+            segment_width,
+            randomizer.uniform(0.010, 0.016),
+            max(
+                target_height
+                * randomizer.uniform(1.70, 2.20),
+                0.055,
+            ),
+        )
+        offset = (
+            start_lateral + index * segment_width,
+            randomizer.uniform(-0.004, 0.004),
+        )
+        rgba = (
+            randomizer.uniform(0.12, 0.82),
+            randomizer.uniform(0.12, 0.82),
+            randomizer.uniform(0.12, 0.82),
+            1.0,
+        )
+        occluders.append(
+            OccluderSpec(
+                DATASET_OCCLUDER_PREFIX
+                + str(index),
+                size,
+                offset,
+                randomizer.uniform(
+                    -math.radians(3.0),
+                    math.radians(3.0),
+                ),
+                rgba,
+            )
+        )
+
+    return ExtremeOccluderPlan(
+        tuple(occluders),
+        coverage,
+    )
 
 
 def occluder_box_sdf(size_m, rgba):

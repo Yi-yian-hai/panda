@@ -45,6 +45,26 @@ def method(name):
     return matches[0]
 
 
+
+def called_functions(node):
+    """Return names of functions called inside one AST node."""
+
+    names = set()
+
+    for item in ast.walk(node):
+        if not isinstance(item, ast.Call):
+            continue
+
+        function = item.func
+
+        if isinstance(function, ast.Name):
+            names.add(function.id)
+        elif isinstance(function, ast.Attribute):
+            names.add(function.attr)
+
+    return names
+
+
 def method_source(name):
     source = SOURCE_PATH.read_text(encoding="utf-8")
     lines = source.splitlines()
@@ -130,10 +150,35 @@ class TestTask7BSceneHandlers(unittest.TestCase):
         self.assertIn('label_line=""', compact)
         self.assertIn('sample_kind="hard_negative"', compact)
 
-    def test_extreme_occlusion_stays_fail_closed_for_task8(self):
-        source = method_source("_make_extreme_occlusion_sample")
-        self.assertIn(
+    def test_extreme_occlusion_uses_two_pass_depth_confirmation(self):
+        calls = called_functions(
+            method("_make_extreme_occlusion_sample")
+        )
+        for required in (
+            "_spawn_target",
+            "scene_changed",
+            "wait",
+            "depth_array_to_metres",
+            "sample_extreme_occluders",
+            "measure_depth_visibility",
+            "validate_extreme_occlusion",
+            "_capture_negative_sample",
+        ):
+            self.assertIn(required, calls)
+
+        source = method_source(
+            "_make_extreme_occlusion_sample"
+        )
+        self.assertNotIn(
             "EXTREME_OCCLUSION_REQUIRES_TWO_PASS",
+            source,
+        )
+        self.assertIn(
+            "captured_pair",
+            source,
+        )
+        self.assertIn(
+            "visibility_details",
             source,
         )
 

@@ -18,6 +18,35 @@ class VisibilityResult:
     accepted_depth_support: bool
 
 
+
+def depth_array_to_metres(depth_array, encoding):
+    # Convert raw ROS depth to an independent float32 metre array.
+    array = np.asarray(depth_array)
+    if array.ndim != 2:
+        raise ValueError(
+            "depth image must be two-dimensional"
+        )
+
+    normalized_encoding = str(encoding).upper()
+    if normalized_encoding == "16UC1":
+        if array.dtype != np.dtype("uint16"):
+            raise ValueError("DEPTH_DTYPE_MISMATCH")
+        return (
+            array.astype(np.float32, copy=True)
+            * np.float32(0.001)
+        )
+
+    if normalized_encoding == "32FC1":
+        if array.dtype != np.dtype("float32"):
+            raise ValueError("DEPTH_DTYPE_MISMATCH")
+        return array.astype(np.float32, copy=True)
+
+    raise ValueError(
+        "UNSUPPORTED_DEPTH_ENCODING: "
+        + normalized_encoding
+    )
+
+
 def _target_mask(image_shape, polygon_pixel, erosion_pixels):
     if len(image_shape) != 2:
         raise ValueError("depth image must be two-dimensional")

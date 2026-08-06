@@ -9,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from vision.mcb_synthetic import visibility as visibility_module
 from vision.mcb_synthetic.visibility import (
     VisibilityResult,
     measure_depth_visibility,
@@ -22,6 +23,60 @@ POLYGON = (
     (8.0, 8.0),
     (1.0, 8.0),
 )
+
+
+
+class TestDepthConversion(unittest.TestCase):
+
+    def helper(self):
+        self.assertTrue(
+            hasattr(
+                visibility_module,
+                "depth_array_to_metres",
+            ),
+            "depth_array_to_metres must exist",
+        )
+        return visibility_module.depth_array_to_metres
+
+    def test_16uc1_converts_millimetres_to_metres(self):
+        convert = self.helper()
+        source = np.array(
+            [[0, 1000], [2500, 65535]],
+            dtype=np.uint16,
+        )
+        result = convert(source, "16UC1")
+        self.assertEqual(result.dtype, np.float32)
+        np.testing.assert_allclose(
+            result,
+            np.array(
+                [[0.0, 1.0], [2.5, 65.535]],
+                dtype=np.float32,
+            ),
+            rtol=0.0,
+            atol=1e-6,
+        )
+
+    def test_32fc1_returns_independent_float32_copy(self):
+        convert = self.helper()
+        source = np.array(
+            [[0.5, 1.25]],
+            dtype=np.float32,
+        )
+        result = convert(source, "32FC1")
+        self.assertEqual(result.dtype, np.float32)
+        self.assertIsNot(result, source)
+        np.testing.assert_array_equal(result, source)
+
+    def test_unsupported_depth_encoding_is_rejected(self):
+        convert = self.helper()
+        with self.assertRaisesRegex(
+            ValueError,
+            "UNSUPPORTED_DEPTH_ENCODING",
+        ):
+            convert(
+                np.ones((2, 2), dtype=np.float32),
+                "MONO16",
+            )
 
 
 class TestDepthVisibility(unittest.TestCase):
