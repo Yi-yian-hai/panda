@@ -244,6 +244,9 @@ class DatasetWriter:
                 'sample_kind': payload.sample_kind,
                 'pose_mode': payload.pose_mode,
                 'negative_kind': payload.negative_kind,
+                'similar_object_source': payload.metadata.get(
+                    'similar_object_source'
+                ),
                 'files': {
                     name: str(path.relative_to(self.root))
                     for name, path in paths.items()
