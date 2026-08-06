@@ -68,3 +68,83 @@ def assign_split(scene_group_id, split_seed, train_ratio=0.70, val_ratio=0.20, t
     if unit_value < ratios[0] + ratios[1]:
         return 'val'
     return 'test'
+
+@dataclass(frozen=True)
+class PoseModeConfig:
+    """Angular perturbation limits for named MCB pose families."""
+
+    upright_tilt_deg: float = 12.0
+    sideways_jitter_deg: float = 6.0
+    inverted_jitter_deg: float = 6.0
+
+
+def sample_pose_mode(config, mode_config, pose_mode, seed):
+    """Sample a deterministic position and orientation for one named pose mode."""
+
+    randomizer = random.Random(int(seed))
+
+    x = randomizer.uniform(
+        config.pickup_center_x - config.position_x_half_range_m,
+        config.pickup_center_x + config.position_x_half_range_m,
+    )
+    y = randomizer.uniform(
+        config.pickup_center_y - config.position_y_half_range_m,
+        config.pickup_center_y + config.position_y_half_range_m,
+    )
+    yaw = randomizer.uniform(
+        config.yaw_min_rad,
+        config.yaw_max_rad,
+    )
+
+    if pose_mode == "upright":
+        tilt = math.radians(float(mode_config.upright_tilt_deg))
+        roll = randomizer.uniform(-tilt, tilt)
+        pitch = randomizer.uniform(-tilt, tilt)
+
+    elif pose_mode == "sideways":
+        jitter = math.radians(
+            float(mode_config.sideways_jitter_deg)
+        )
+        sign = randomizer.choice((-1.0, 1.0))
+        if randomizer.randrange(2) == 0:
+            roll = (
+                sign * math.pi / 2.0
+                + randomizer.uniform(-jitter, jitter)
+            )
+            pitch = randomizer.uniform(-jitter, jitter)
+        else:
+            roll = randomizer.uniform(-jitter, jitter)
+            pitch = (
+                sign * math.pi / 2.0
+                + randomizer.uniform(-jitter, jitter)
+            )
+
+    elif pose_mode == "inverted":
+        jitter = math.radians(
+            float(mode_config.inverted_jitter_deg)
+        )
+        sign = randomizer.choice((-1.0, 1.0))
+        if randomizer.randrange(2) == 0:
+            roll = (
+                sign * math.pi
+                + randomizer.uniform(-jitter, jitter)
+            )
+            pitch = randomizer.uniform(-jitter, jitter)
+        else:
+            roll = randomizer.uniform(-jitter, jitter)
+            pitch = (
+                sign * math.pi
+                + randomizer.uniform(-jitter, jitter)
+            )
+
+    else:
+        raise ValueError(
+            "unsupported pose_mode: {0}".format(pose_mode)
+        )
+
+    return ScenePose.from_rpy(
+        (x, y, 0.0),
+        roll,
+        pitch,
+        yaw,
+    )
