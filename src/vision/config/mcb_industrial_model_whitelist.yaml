@@ -1,0 +1,11 @@
+models:
+  - id: ariac_assembly_battery
+    model_sdf: external/industrial_assets/ARIAC/ariac_gazebo/models/battery/model.sdf
+  - id: ariac_assembly_sensor
+    model_sdf: external/industrial_assets/ARIAC/ariac_gazebo/models/sensor/model.sdf
+  - id: ariac_assembly_regulator
+    model_sdf: external/industrial_assets/ARIAC/ariac_gazebo/models/regulator/model.sdf
+  - id: ariac_assembly_pump
+    model_sdf: external/industrial_assets/ARIAC/ariac_gazebo/models/pump/model.sdf
+  - id: ariac_computer
+    model_sdf: external/industrial_assets/ARIAC/ariac_gazebo/models/computer/model.sdf
