@@ -1,7 +1,7 @@
 # MCB V3 混合合成数据生成器设计
 
 - 日期：2026-08-06
-- 状态：已获用户批准，等待书面规格复核
+- 状态：设计与书面规格均已获用户批准
 - 目标平台：ROS 2 Humble、Gazebo Classic、Robot3 RGB-D、YOLO26m-OBB
 - 工作空间：`/root/ros2_ws/ur5e_grasp_ws`
 
