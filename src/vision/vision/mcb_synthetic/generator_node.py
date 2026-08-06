@@ -240,6 +240,60 @@ def _service_call(client, request, timeout_sec):
     return future.result()
 
 
+def attempt_seed(plan, attempt):
+    retry = int(attempt)
+    if retry < 0:
+        raise ValueError("attempt must be nonnegative")
+    return int(plan.scene_seed) + retry * 1000003
+
+
+def sample_handler_name(plan):
+    if (
+        plan.sample_kind == "positive"
+        and plan.pose_mode in (
+            "upright",
+            "sideways",
+            "inverted",
+        )
+        and plan.negative_kind is None
+    ):
+        return "positive"
+
+    if (
+        plan.sample_kind == "hard_negative"
+        and plan.pose_mode is None
+        and plan.negative_kind in (
+            "empty_scene",
+            "industrial_clutter",
+            "similar_object",
+            "extreme_occlusion",
+        )
+    ):
+        return plan.negative_kind
+
+    raise GenerationError(
+        "INVALID_SAMPLE_PLAN",
+        repr(plan),
+    )
+
+
+def build_v3_identity(plan, attempt):
+    return {
+        "sample_id": plan.sample_id,
+        "split": plan.split,
+        "sample_kind": plan.sample_kind,
+        "pose_mode": plan.pose_mode,
+        "negative_kind": plan.negative_kind,
+        "similar_object_source": plan.similar_object_source,
+        "model_slot": plan.model_slot,
+        "plan_seed": int(plan.plan_seed),
+        "attempt_seed": attempt_seed(plan, attempt),
+        "augmentation_seed": int(plan.augmentation_seed),
+        "scene_group_id": "scene-{0:06d}".format(
+            int(plan.sample_index)
+        ),
+    }
+
 def create_generator_node_class():
     """Create the ROS Node class lazily so pure tests do not require ROS."""
 
