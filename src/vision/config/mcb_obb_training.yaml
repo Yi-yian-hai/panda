@@ -1,0 +1,13 @@
+mcb_obb_training:
+  data: "datasets/mcb_obb_synth_v1/data.yaml"
+  model: ""
+  epochs: 1
+  imgsz: 640
+  batch: 8
+  device: "cpu"
+  workers: 4
+  project: "runs/mcb_obb"
+  name: "smoke_20"
+  seed: 20260805
+  resume: false
+  install_best: false

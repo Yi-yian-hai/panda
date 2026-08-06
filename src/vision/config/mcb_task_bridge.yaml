@@ -1,0 +1,30 @@
+mcb_task_bridge:
+  ros__parameters:
+    use_sim_time: true
+    task_frame: "world"
+    object_id: "mcb_primary"
+    source_sensor: "robot3_overhead_rgbd"
+    observation_topic: "/task_perception/object_observations"
+    candidate_topic: "/task_perception/grasp_candidates"
+    maximum_observation_age_sec: 0.5
+    publish_invalid_observations: true
+
+    detection_topic: "/vision/mcb/detection_2d"
+    measurement_valid_topic: "/vision/mcb/measurement_valid"
+    pose_topic: "/vision/mcb/pose_3d"
+    size_topic: "/vision/mcb/size_3d"
+    long_axis_topic: "/vision/mcb/long_axis_3d"
+    short_axis_topic: "/vision/mcb/short_axis_3d"
+    surface_normal_topic: "/vision/mcb/surface_normal_3d"
+    distance_topic: "/vision/mcb/distance"
+    quality_topic: "/vision/mcb/measurement_quality"
+    grasp_feasible_topic: "/vision/mcb/grasp_feasible"
+    grasp_reason_topic: "/vision/mcb/grasp_reason"
+    candidate_pose_topic: "/vision/mcb/grasp_candidates"
+    candidate_pregrasp_topic: "/vision/mcb/grasp_candidate_pregrasp_poses"
+    candidate_retreat_topic: "/vision/mcb/grasp_candidate_retreat_poses"
+    candidate_contacts_topic: "/vision/mcb/grasp_candidate_contact_points"
+    candidate_metrics_topic: "/vision/mcb/grasp_candidate_metrics"
+    candidate_vectors_topic: "/vision/mcb/grasp_candidate_vectors"
+    candidate_types_topic: "/vision/mcb/grasp_candidate_types"
+    candidate_reasons_topic: "/vision/mcb/grasp_candidate_reasons"

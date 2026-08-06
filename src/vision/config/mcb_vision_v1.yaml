@@ -1,0 +1,33 @@
+mcb_vision_node:
+  ros__parameters:
+    use_sim_time: true
+    # 空值表示自动使用 share/vision/models/best.pt。
+    model_path: ""
+    # 必须通过launch参数设置为已经确认存在的原始RGB Image话题。
+    image_topic: ""
+    # 当前best.pt只有cube类且不是MCB专用模型；仅供基础接口验证，不能证明检测到MCB。
+    target_class_name: "cube"
+    confidence_threshold: 0.50
+    device: "cpu"
+    annotated_image_topic: "/vision/mcb/annotated_image"
+    target_topic: "/vision/mcb/target_2d"
+    valid_topic: "/vision/mcb/valid"
+    orientation_valid_topic: "/vision/mcb/orientation_valid"
+    detection_topic: "/vision/mcb/detection_2d"
+    stability_window: 1
+    publish_annotated_image: true
+    pickup_roi:
+      enabled: true
+      x_min: 0.0
+      y_min: 0.0
+      x_max: 1.0
+      y_max: 1.0
+    # 仅为后续装配阶段预留，本轮不用于选择或控制。
+    assembly_roi:
+      enabled: false
+      x_min: 0.0
+      y_min: 0.0
+      x_max: 1.0
+      y_max: 1.0
+    # 每4项为[x_min,y_min,x_max,y_max]；仅做软件过滤，不改Gazebo实体。
+    static_exclusion_regions: []

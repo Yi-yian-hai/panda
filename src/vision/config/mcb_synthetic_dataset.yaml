@@ -1,0 +1,46 @@
+mcb_synthetic_generator:
+  ros__parameters:
+    use_sim_time: true
+    dataset_root: "datasets/mcb_obb_synth_v1"
+    num_samples: 1
+    start_index: 0
+    random_seed: 20260805
+
+    rgb_topic: "/robot3_vision/color/image_raw"
+    depth_topic: "/robot3_vision/depth/image_raw"
+    color_camera_info_topic: "/robot3_vision/color/camera_info"
+    camera_frame: "robot3_vision_camera_optical_frame"
+    world_frame: "world"
+
+    working_plane_z: 0.741
+    plane_clearance_m: 0.001
+    sync_queue_size: 10
+    sync_slop_sec: 0.10
+    discard_frames_after_scene_change: 3
+    frame_wait_timeout_sec: 20.0
+    service_wait_timeout_sec: 10.0
+
+    require_full_obb_inside_image: true
+    minimum_projected_area_px: 400.0
+
+    pickup_center_x: -1.11053
+    pickup_center_y: -0.83199
+    position_x_half_range_m: 0.08
+    position_y_half_range_m: 0.12
+    yaw_min_deg: -180.0
+    yaw_max_deg: 180.0
+    roll_min_deg: -12.0
+    roll_max_deg: 12.0
+    pitch_min_deg: -12.0
+    pitch_max_deg: 12.0
+
+    train_ratio: 0.70
+    val_ratio: 0.20
+    test_ratio: 0.10
+    opening_safety_margin_m: 0.005
+    gripper_max_opening_m: 0.085
+    maximum_sample_retries: 10
+    resume: false
+    lighting_randomization_enabled: true
+    occlusion_randomization_enabled: true
+    maximum_occluders: 2
