@@ -187,7 +187,7 @@ class TestSampleAdmission(unittest.TestCase):
             ground_truth_axes_world={'long_axis': [0.0, 1.0, 0.0], 'short_axis': [1.0, 0.0, 0.0], 'surface_normal': [0.0, 0.0, 1.0]},
             ground_truth_graspability={'short_side_required_width_m': 0.046, 'long_side_required_width_m': 0.080, 'short_side_geometrically_graspable': True, 'long_side_geometrically_graspable': True},
         )
-        self.assertEqual(metadata['schema_version'], 1)
+        self.assertEqual(metadata['schema_version'], 2)
         for key in ('rgb_stamp', 'depth_stamp', 'camera_intrinsics', 'world_to_camera', 'entity_pose_world', 'model_geometry', 'projection', 'ground_truth_measurement', 'ground_truth_axes_world', 'ground_truth_graspability'):
             self.assertIn(key, metadata)
 
@@ -200,6 +200,96 @@ class TestSampleAdmission(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             build_sample_metadata(**arguments)
+
+
+class TestV3SceneHandlerInterface(unittest.TestCase):
+
+    def _generator_node_class(self):
+        import ast
+
+        source_path = (
+            Path(__file__).resolve().parents[1]
+            / "vision"
+            / "mcb_synthetic"
+            / "generator_node.py"
+        )
+        tree = ast.parse(
+            source_path.read_text(encoding="utf-8")
+        )
+
+        node_classes = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ClassDef)
+            and node.name == "McbSyntheticGeneratorNode"
+        ]
+        self.assertEqual(len(node_classes), 1)
+        return node_classes[0]
+
+    def _method_names(self):
+        import ast
+
+        return {
+            node.name
+            for node in self._generator_node_class().body
+            if isinstance(
+                node,
+                (ast.FunctionDef, ast.AsyncFunctionDef),
+            )
+        }
+
+    def test_required_scene_handler_methods_exist(self):
+        required_methods = {
+            "_make_positive_sample",
+            "_make_empty_scene_sample",
+            "_make_industrial_clutter_sample",
+            "_make_similar_object_sample",
+            "_make_extreme_occlusion_sample",
+        }
+
+        self.assertEqual(
+            required_methods - self._method_names(),
+            set(),
+        )
+
+    def test_legacy_make_sample_is_removed(self):
+        self.assertNotIn(
+            "_make_sample",
+            self._method_names(),
+        )
+
+    def test_run_uses_immutable_plan_dispatch(self):
+        import ast
+
+        node_class = self._generator_node_class()
+        run_methods = [
+            node
+            for node in node_class.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "run"
+        ]
+        self.assertEqual(len(run_methods), 1)
+
+        called_names = set()
+        for node in ast.walk(run_methods[0]):
+            if not isinstance(node, ast.Call):
+                continue
+
+            if isinstance(node.func, ast.Name):
+                called_names.add(node.func.id)
+            elif isinstance(node.func, ast.Attribute):
+                called_names.add(node.func.attr)
+
+        required_calls = {
+            "build_trial_plans",
+            "plan_for_index",
+            "sample_handler_name",
+        }
+
+        self.assertEqual(
+            required_calls - called_names,
+            set(),
+        )
 
 
 if __name__ == '__main__':

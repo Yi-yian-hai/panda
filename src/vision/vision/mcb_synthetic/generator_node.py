@@ -7,10 +7,24 @@ robot, gripper, MoveIt, or Gazebo attachment service.
 
 from io import BytesIO
 import math
+import os
+import random
 from pathlib import Path
 import threading
 import time
 
+from .augmentation import (
+    AugmentationConfig,
+    apply_augmentation,
+    augmentation_to_metadata,
+    sample_augmentation,
+)
+from .distractors import (
+    build_box_sdf,
+    load_industrial_whitelist,
+    sample_generated_box,
+    select_industrial_model,
+)
 from .capture import RosSynchronizedCapture, stamp_seconds
 from .dataset_writer import DatasetWriter, SamplePayload, ensure_json_finite
 from .gazebo_client import (
@@ -22,11 +36,12 @@ from .gazebo_client import (
 from .labels import serialize_yolo_obb
 from .model_geometry import load_box_geometry
 from .projection import project_model_geometry
+from .planning import build_trial_plans, plan_for_index
 from .sampling import (
+    PoseModeConfig,
     PoseSamplingConfig,
-    assign_split,
     plane_safe_origin_z,
-    sample_scene_pose,
+    sample_pose_mode,
 )
 from .randomization import (
     estimate_dataset_storage,
@@ -153,10 +168,10 @@ def build_sample_metadata(
     ground_truth_measurement, ground_truth_axes_world,
     ground_truth_graspability, randomization=None, visibility=None,
 ):
-    """Build schema-v1 metadata and reject NaN/Inf before file output."""
+    """Build schema-v2 metadata and reject NaN/Inf before file output."""
 
     metadata = {
-        'schema_version': 1,
+        'schema_version': 2,
         **dict(identity),
         **dict(topics),
         **dict(synchronization),
@@ -562,37 +577,174 @@ def create_generator_node_class():
                 pitch_max_rad=math.radians(self._number('pitch_max_deg')),
             )
 
-        def _encode_images(self, rgb_message, depth_message, projection):
+        def _encode_images(
+            self,
+            rgb_message,
+            depth_message,
+            projection=None,
+            augmentation_plan=None,
+            review_caption=None,
+        ):
             import numpy as np
-            rgb = self._bridge.imgmsg_to_cv2(rgb_message, desired_encoding='bgr8')
-            depth = self._bridge.imgmsg_to_cv2(depth_message, desired_encoding='passthrough')
-            success, rgb_encoded = cv2.imencode('.png', rgb)
-            if not success:
-                raise GenerationError('RGB_PNG_ENCODING_FAILED')
-            depth_encoded, dtype_name, depth_scale = depth_message_to_npy(depth_message, np.asarray(depth))
-            preview = rgb.copy()
-            corners = np.asarray(projection.obb_corners_pixel, dtype=np.int32).reshape((-1, 1, 2))
-            cv2.polylines(preview, [corners], True, (0, 255, 0), 2)
-            center = tuple(int(round(value)) for value in projection.center_pixel)
-            cv2.circle(preview, center, 5, (0, 0, 255), -1)
-            long_end = (
-                int(round(center[0] + math.cos(projection.angle_rad) * projection.long_side_px * 0.5)),
-                int(round(center[1] + math.sin(projection.angle_rad) * projection.long_side_px * 0.5)),
-            )
-            short_end = (
-                int(round(center[0] - math.sin(projection.angle_rad) * projection.short_side_px * 0.5)),
-                int(round(center[1] + math.cos(projection.angle_rad) * projection.short_side_px * 0.5)),
-            )
-            cv2.line(preview, center, long_end, (255, 255, 0), 2)
-            cv2.line(preview, center, short_end, (0, 255, 255), 2)
-            success, preview_encoded = cv2.imencode('.png', preview)
-            if not success:
-                raise GenerationError('PREVIEW_PNG_ENCODING_FAILED')
-            return rgb_encoded.tobytes(), depth_encoded, preview_encoded.tobytes(), dtype_name, depth_scale
 
-        def _make_sample(self, index, attempt, geometry, model_xml, writer):
-            seed = self._integer('random_seed') + int(index) + int(attempt) * 1000003
-            sampled = sample_scene_pose(self._sampling_config(), seed)
+            rgb = self._bridge.imgmsg_to_cv2(
+                rgb_message,
+                desired_encoding="bgr8",
+            )
+            depth = self._bridge.imgmsg_to_cv2(
+                depth_message,
+                desired_encoding="passthrough",
+            )
+
+            source_rgb = np.asarray(rgb, dtype=np.uint8)
+            if augmentation_plan is None:
+                saved_rgb = source_rgb.copy()
+            else:
+                saved_rgb = apply_augmentation(
+                    source_rgb,
+                    augmentation_plan,
+                )
+
+            success, rgb_encoded = cv2.imencode(
+                ".png",
+                saved_rgb,
+            )
+            if not success:
+                raise GenerationError(
+                    "RGB_PNG_ENCODING_FAILED"
+                )
+
+            (
+                depth_encoded,
+                dtype_name,
+                depth_scale,
+            ) = depth_message_to_npy(
+                depth_message,
+                np.asarray(depth),
+            )
+
+            preview = saved_rgb.copy()
+            if projection is not None:
+                corners = np.asarray(
+                    projection.obb_corners_pixel,
+                    dtype=np.int32,
+                ).reshape((-1, 1, 2))
+                cv2.polylines(
+                    preview,
+                    [corners],
+                    True,
+                    (0, 255, 0),
+                    2,
+                )
+                center = tuple(
+                    int(round(value))
+                    for value in projection.center_pixel
+                )
+                cv2.circle(
+                    preview,
+                    center,
+                    5,
+                    (0, 0, 255),
+                    -1,
+                )
+                long_end = (
+                    int(
+                        round(
+                            center[0]
+                            + math.cos(
+                                projection.angle_rad
+                            )
+                            * projection.long_side_px
+                            * 0.5
+                        )
+                    ),
+                    int(
+                        round(
+                            center[1]
+                            + math.sin(
+                                projection.angle_rad
+                            )
+                            * projection.long_side_px
+                            * 0.5
+                        )
+                    ),
+                )
+                short_end = (
+                    int(
+                        round(
+                            center[0]
+                            - math.sin(
+                                projection.angle_rad
+                            )
+                            * projection.short_side_px
+                            * 0.5
+                        )
+                    ),
+                    int(
+                        round(
+                            center[1]
+                            + math.cos(
+                                projection.angle_rad
+                            )
+                            * projection.short_side_px
+                            * 0.5
+                        )
+                    ),
+                )
+                cv2.line(
+                    preview,
+                    center,
+                    long_end,
+                    (255, 255, 0),
+                    2,
+                )
+                cv2.line(
+                    preview,
+                    center,
+                    short_end,
+                    (0, 255, 255),
+                    2,
+                )
+
+            if review_caption:
+                cv2.putText(
+                    preview,
+                    str(review_caption),
+                    (12, 28),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.65,
+                    (255, 255, 255),
+                    2,
+                    cv2.LINE_AA,
+                )
+
+            success, preview_encoded = cv2.imencode(
+                ".png",
+                preview,
+            )
+            if not success:
+                raise GenerationError(
+                    "PREVIEW_PNG_ENCODING_FAILED"
+                )
+
+            return (
+                rgb_encoded.tobytes(),
+                depth_encoded,
+                preview_encoded.tobytes(),
+                dtype_name,
+                depth_scale,
+            )
+
+        def _make_positive_sample(
+            self, plan, attempt, geometry, model_xml, writer,
+        ):
+            seed = attempt_seed(plan, attempt)
+            sampled = sample_pose_mode(
+                self._sampling_config(),
+                PoseModeConfig(),
+                plan.pose_mode,
+                seed,
+            )
             randomization = sample_scene_randomization(
                 seed,
                 bool(self.get_parameter('lighting_randomization_enabled').value),
@@ -636,15 +788,21 @@ def create_generator_node_class():
                 self._number('minimum_projected_area_px'),
             )
             label = serialize_yolo_obb(0, projection.obb_corners_normalized)
+            augmentation_plan = sample_augmentation(
+                AugmentationConfig(),
+                plan.augmentation_seed,
+            )
             rgb_png, depth_npy, preview_png, depth_dtype, depth_scale = self._encode_images(
-                rgb_message, depth_message, projection,
+                rgb_message,
+                depth_message,
+                projection,
+                augmentation_plan=augmentation_plan,
             )
-            sample_id = 'mcb_{0:06d}'.format(index)
-            scene_group_id = 'scene-{0:06d}'.format(index)
-            split = assign_split(
-                scene_group_id, self._integer('random_seed'),
-                self._number('train_ratio'), self._number('val_ratio'), self._number('test_ratio'),
+            sample_id = plan.sample_id
+            scene_group_id = "scene-{0:06d}".format(
+                int(plan.sample_index)
             )
+            split = plan.split
             center_offset = rotate_point(geometry.local_bbox_center_m, truth_quaternion)
             center_world = tuple(truth_position[i] + center_offset[i] for i in range(3))
             long_axis = rotate_point(geometry.long_axis_local, truth_quaternion)
@@ -654,7 +812,10 @@ def create_generator_node_class():
             safety = self._number('opening_safety_margin_m')
             maximum = self._number('gripper_max_opening_m')
             metadata = build_sample_metadata(
-                identity={'sample_id': sample_id, 'split': split, 'seed': seed, 'scene_group_id': scene_group_id},
+                identity={
+                    **build_v3_identity(plan, attempt),
+                    'seed': seed,
+                },
                 topics={
                     'rgb_topic': self._string('rgb_topic'),
                     'depth_topic': self._string('depth_topic'),
@@ -710,6 +871,10 @@ def create_generator_node_class():
                     'long_side_geometrically_graspable': horizontal[0] + 2.0 * safety <= maximum,
                 },
                 randomization={
+                    'rgb_augmentation':
+                        augmentation_to_metadata(
+                            augmentation_plan
+                        ),
                     'lighting': (
                         randomization.lighting
                         if self._lighting_service_available
@@ -751,11 +916,415 @@ def create_generator_node_class():
                 },
             )
             paths = writer.write_sample(SamplePayload(
-                sample_id, split, seed, scene_group_id, rgb_png, depth_npy,
-                label, metadata, preview_png,
+                sample_id,
+                split,
+                seed,
+                scene_group_id,
+                rgb_png,
+                depth_npy,
+                label,
+                metadata,
+                preview_png,
+                sample_kind=plan.sample_kind,
+                pose_mode=plan.pose_mode,
+                negative_kind=plan.negative_kind,
             ))
             self.get_logger().info('已生成样本 %s (%s): %s' % (sample_id, split, paths['metadata']))
             return paths
+
+        def _spawn_dataset_entity(
+            self,
+            entity_name,
+            model_xml,
+            scene_pose,
+            failure_reason,
+        ):
+            """Spawn one dataset-owned entity through the safe whitelist."""
+
+            name = require_dataset_entity_name(entity_name)
+            self._delete_dataset_entity_if_present(name)
+
+            request = SpawnEntity.Request()
+            request.name = name
+            request.xml = str(model_xml)
+            request.robot_namespace = ""
+            request.initial_pose = self._pose_message(scene_pose)
+            request.reference_frame = self._string("world_frame")
+
+            response = _service_call(
+                self._spawn,
+                request,
+                self._number("service_wait_timeout_sec"),
+            )
+            if not response.success:
+                raise GenerationError(
+                    failure_reason,
+                    response_status_detail(response),
+                )
+
+            self._gazebo.remember_spawned(name)
+            wait_for_entity_presence(
+                lambda: self._query_entity(name),
+                True,
+                maximum_checks=50,
+                pause=lambda: time.sleep(0.02),
+            )
+
+        def _capture_negative_sample(
+            self,
+            plan,
+            attempt,
+            writer,
+            scene_details,
+        ):
+            """Capture one hard negative and commit a zero-byte label."""
+
+            scene_stamp = capture_scene_change_stamp(
+                self.get_clock()
+            )
+            self._capture.scene_changed(scene_stamp)
+            (
+                rgb_message,
+                depth_message,
+            ) = self._capture.wait(
+                self._number("frame_wait_timeout_sec")
+            )
+
+            augmentation_plan = sample_augmentation(
+                AugmentationConfig(),
+                plan.augmentation_seed,
+            )
+            (
+                rgb_png,
+                depth_npy,
+                preview_png,
+                depth_dtype,
+                depth_scale,
+            ) = self._encode_images(
+                rgb_message,
+                depth_message,
+                projection=None,
+                augmentation_plan=augmentation_plan,
+                review_caption=(
+                    "NEGATIVE: " + str(plan.negative_kind)
+                ),
+            )
+
+            identity = {
+                **build_v3_identity(plan, attempt),
+                "seed": attempt_seed(plan, attempt),
+            }
+            metadata = {
+                "schema_version": 2,
+                **identity,
+                "topics": {
+                    "rgb_topic": self._string("rgb_topic"),
+                    "depth_topic": self._string("depth_topic"),
+                    "camera_info_topic": self._string(
+                        "color_camera_info_topic"
+                    ),
+                    "camera_frame": self._string("camera_frame"),
+                    "world_frame": self._string("world_frame"),
+                },
+                "synchronization": {
+                    "rgb_stamp": _stamp_dict(
+                        rgb_message.header.stamp
+                    ),
+                    "depth_stamp": _stamp_dict(
+                        depth_message.header.stamp
+                    ),
+                    "sync_delta_sec": abs(
+                        stamp_seconds(
+                            rgb_message.header.stamp
+                        )
+                        - stamp_seconds(
+                            depth_message.header.stamp
+                        )
+                    ),
+                },
+                "image": {
+                    "rgb_encoding": rgb_message.encoding,
+                    "depth_encoding": depth_message.encoding,
+                    "depth_dtype": depth_dtype,
+                    "depth_scale": depth_scale,
+                    "image_width": int(rgb_message.width),
+                    "image_height": int(rgb_message.height),
+                },
+                "randomization": {
+                    "rgb_augmentation":
+                        augmentation_to_metadata(
+                            augmentation_plan
+                        ),
+                    "scene": scene_details,
+                },
+                "visibility": {
+                    "occlusion_mode": plan.negative_kind,
+                    "estimated_visible_fraction": None,
+                    "estimate_quality":
+                        "hard_negative_no_target",
+                },
+            }
+            ensure_json_finite(metadata)
+
+            paths = writer.write_sample(
+                SamplePayload(
+                    sample_id=plan.sample_id,
+                    split=plan.split,
+                    seed=attempt_seed(plan, attempt),
+                    scene_group_id=identity[
+                        "scene_group_id"
+                    ],
+                    rgb_png=rgb_png,
+                    depth_npy=depth_npy,
+                    label_line="",
+                    metadata=metadata,
+                    preview_png=preview_png,
+                    sample_kind="hard_negative",
+                    pose_mode=None,
+                    negative_kind=plan.negative_kind,
+                )
+            )
+            self.get_logger().info(
+                "已生成硬负样本 %s (%s): %s"
+                % (
+                    plan.sample_id,
+                    plan.negative_kind,
+                    paths["metadata"],
+                )
+            )
+            return paths
+
+        def _make_empty_scene_sample(
+            self,
+            plan,
+            attempt,
+            geometry,
+            model_xml,
+            writer,
+        ):
+            self._delete_dataset_entity_if_present(
+                DATASET_TARGET_ENTITY
+            )
+            return self._capture_negative_sample(
+                plan,
+                attempt,
+                writer,
+                {
+                    "handler": "empty_scene",
+                    "entities": [],
+                },
+            )
+
+        def _make_industrial_clutter_sample(
+            self,
+            plan,
+            attempt,
+            geometry,
+            model_xml,
+            writer,
+        ):
+            seed = attempt_seed(plan, attempt)
+            randomizer = random.Random(seed)
+            count = 1 + randomizer.randrange(3)
+            entities = []
+
+            for index in range(count):
+                descriptor = sample_generated_box(
+                    seed + index * 7919,
+                    geometry.size_m,
+                )
+                name = DATASET_OCCLUDER_PREFIX + str(index)
+                x = (
+                    self._number("pickup_center_x")
+                    + randomizer.uniform(-0.12, 0.12)
+                )
+                y = (
+                    self._number("pickup_center_y")
+                    + randomizer.uniform(-0.16, 0.16)
+                )
+                z = (
+                    self._number("working_plane_z")
+                    + self._number("plane_clearance_m")
+                    + descriptor.size_m[2] / 2.0
+                )
+                pose = ScenePose.from_rpy(
+                    (x, y, z),
+                    0.0,
+                    0.0,
+                    randomizer.uniform(
+                        -math.pi,
+                        math.pi,
+                    ),
+                )
+                self._spawn_dataset_entity(
+                    name,
+                    build_box_sdf(name, descriptor),
+                    pose,
+                    "CLUTTER_SPAWN_FAILED",
+                )
+                entities.append(
+                    {
+                        "name": name,
+                        "family": descriptor.family,
+                        "size_m": list(
+                            descriptor.size_m
+                        ),
+                        "rgba": list(descriptor.rgba),
+                    }
+                )
+
+            return self._capture_negative_sample(
+                plan,
+                attempt,
+                writer,
+                {
+                    "handler": "industrial_clutter",
+                    "entities": entities,
+                },
+            )
+
+        def _make_similar_object_sample(
+            self,
+            plan,
+            attempt,
+            geometry,
+            model_xml,
+            writer,
+        ):
+            seed = attempt_seed(plan, attempt)
+            randomizer = random.Random(seed)
+            name = DATASET_OCCLUDER_PREFIX + "0"
+            x = (
+                self._number("pickup_center_x")
+                + randomizer.uniform(-0.06, 0.06)
+            )
+            y = (
+                self._number("pickup_center_y")
+                + randomizer.uniform(-0.08, 0.08)
+            )
+            yaw = randomizer.uniform(-math.pi, math.pi)
+
+            if plan.similar_object_source == "geometry":
+                descriptor = sample_generated_box(
+                    seed,
+                    geometry.size_m,
+                )
+                z = (
+                    self._number("working_plane_z")
+                    + self._number("plane_clearance_m")
+                    + descriptor.size_m[2] / 2.0
+                )
+                pose = ScenePose.from_rpy(
+                    (x, y, z),
+                    0.0,
+                    0.0,
+                    yaw,
+                )
+                model_source = build_box_sdf(
+                    name,
+                    descriptor,
+                )
+                scene_details = {
+                    "handler": "similar_object",
+                    "source": "geometry",
+                    "family": descriptor.family,
+                    "size_m": list(
+                        descriptor.size_m
+                    ),
+                    "entity_name": name,
+                }
+
+            elif (
+                plan.similar_object_source
+                == "industrial_model"
+            ):
+                config_path = (
+                    Path(__file__).resolve()
+                    .parents[2]
+                    / "config"
+                    / (
+                        "mcb_industrial_"
+                        "model_whitelist.yaml"
+                    )
+                )
+                default_workspace = (
+                    Path(__file__).resolve().parents[4]
+                )
+                asset_workspace = Path(
+                    os.environ.get(
+                        "MCB_V3_ASSET_WORKSPACE",
+                        str(default_workspace),
+                    )
+                )
+                models = load_industrial_whitelist(
+                    config_path,
+                    asset_workspace,
+                )
+                selected = select_industrial_model(
+                    models,
+                    plan.model_slot,
+                    attempt,
+                )
+                model_source = (
+                    selected.model_sdf.read_text(
+                        encoding="utf-8"
+                    )
+                )
+                pose = ScenePose.from_rpy(
+                    (
+                        x,
+                        y,
+                        self._number("working_plane_z")
+                        + 0.05,
+                    ),
+                    0.0,
+                    0.0,
+                    yaw,
+                )
+                scene_details = {
+                    "handler": "similar_object",
+                    "source": "industrial_model",
+                    "model_id": selected.model_id,
+                    "model_sdf": str(
+                        selected.model_sdf
+                    ),
+                    "entity_name": name,
+                }
+
+            else:
+                raise GenerationError(
+                    "INVALID_SIMILAR_OBJECT_SOURCE",
+                    repr(plan.similar_object_source),
+                )
+
+            self._spawn_dataset_entity(
+                name,
+                model_source,
+                pose,
+                "SIMILAR_OBJECT_SPAWN_FAILED",
+            )
+            return self._capture_negative_sample(
+                plan,
+                attempt,
+                writer,
+                scene_details,
+            )
+
+        def _make_extreme_occlusion_sample(
+            self,
+            plan,
+            attempt,
+            geometry,
+            model_xml,
+            writer,
+        ):
+            raise GenerationError(
+                "EXTREME_OCCLUSION_REQUIRES_TWO_PASS",
+                (
+                    "Task 8 must verify baseline "
+                    "and occluded depth before commit"
+                ),
+            )
 
         def run(self):
             try:
@@ -763,10 +1332,14 @@ def create_generator_node_class():
             except ValueError as exc:
                 raise GenerationError('NUM_SAMPLES_OUT_OF_RANGE', str(exc)) from exc
             camera_info, unused_transform = self._preflight()
+            plans = build_trial_plans(
+                self._integer('random_seed')
+            )
             for stale_name in (
                 DATASET_TARGET_ENTITY,
                 DATASET_OCCLUDER_PREFIX + '0',
                 DATASET_OCCLUDER_PREFIX + '1',
+                DATASET_OCCLUDER_PREFIX + '2',
             ):
                 self._delete_dataset_entity_if_present(stale_name)
             model_path = (
@@ -799,7 +1372,21 @@ def create_generator_node_class():
             try:
                 for offset in range(num_samples):
                     index = self._integer('start_index') + offset
-                    sample_id = 'mcb_{0:06d}'.format(index)
+                    plan = plan_for_index(plans, index)
+                    sample_id = plan.sample_id
+                    handler_name = sample_handler_name(plan)
+                    handlers = {
+                        "positive": self._make_positive_sample,
+                        "empty_scene":
+                            self._make_empty_scene_sample,
+                        "industrial_clutter":
+                            self._make_industrial_clutter_sample,
+                        "similar_object":
+                            self._make_similar_object_sample,
+                        "extreme_occlusion":
+                            self._make_extreme_occlusion_sample,
+                    }
+                    handler = handlers[handler_name]
                     if writer.is_committed(sample_id):
                         if bool(self.get_parameter('resume').value):
                             self.get_logger().info('resume跳过已提交样本 %s' % sample_id)
@@ -808,14 +1395,27 @@ def create_generator_node_class():
                     last_error = None
                     for attempt in range(1, self._integer('maximum_sample_retries') + 1):
                         try:
-                            outputs.append(self._make_sample(index, attempt - 1, geometry, model_xml, writer))
+                            outputs.append(
+                                handler(
+                                    plan,
+                                    attempt - 1,
+                                    geometry,
+                                    model_xml,
+                                    writer,
+                                )
+                            )
                             last_error = None
                             break
                         except (GenerationError, TimeoutError) as exc:
                             last_error = exc
                             writer.record_rejection({
                                 'sample_id': sample_id,
-                                'seed': self._integer('random_seed') + index + (attempt - 1) * 1000003,
+                                'seed': attempt_seed(plan, attempt - 1),
+                                'plan_seed': int(plan.plan_seed),
+                                'attempt_seed': attempt_seed(plan, attempt - 1),
+                                'sample_kind': plan.sample_kind,
+                                'pose_mode': plan.pose_mode,
+                                'negative_kind': plan.negative_kind,
                                 'attempt': attempt,
                                 'reason': getattr(exc, 'reason', type(exc).__name__),
                                 'detail': str(exc),
