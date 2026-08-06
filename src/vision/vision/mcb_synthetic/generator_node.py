@@ -342,6 +342,7 @@ def create_generator_node_class():
                 'num_samples': 1,
                 'start_index': 0,
                 'random_seed': 20260805,
+                'plan_profile': 'trial_800',
                 'rgb_topic': '/robot3_vision/color/image_raw',
                 'depth_topic': '/robot3_vision/depth/image_raw',
                 'color_camera_info_topic': '/robot3_vision/color/camera_info',
@@ -366,16 +367,23 @@ def create_generator_node_class():
                 'roll_max_deg': 12.0,
                 'pitch_min_deg': -12.0,
                 'pitch_max_deg': 12.0,
-                'train_ratio': 0.70,
-                'val_ratio': 0.20,
+                'train_ratio': 0.80,
+                'val_ratio': 0.10,
                 'test_ratio': 0.10,
+                'upright_tilt_deg': 12.0,
+                'sideways_jitter_deg': 6.0,
+                'inverted_jitter_deg': 6.0,
                 'opening_safety_margin_m': 0.005,
                 'gripper_max_opening_m': 0.085,
                 'maximum_sample_retries': 10,
                 'resume': False,
                 'lighting_randomization_enabled': True,
                 'occlusion_randomization_enabled': True,
+                'rgb_augmentation_enabled': True,
                 'maximum_occluders': 2,
+                'industrial_model_whitelist':
+                    'src/vision/config/'
+                    'mcb_industrial_model_whitelist.yaml',
                 'extreme_minimum_occluders': 2,
                 'extreme_maximum_occluders': 3,
                 'extreme_minimum_geometric_coverage': 0.90,
@@ -1267,17 +1275,19 @@ def create_generator_node_class():
                 plan.similar_object_source
                 == "industrial_model"
             ):
-                config_path = (
-                    Path(__file__).resolve()
-                    .parents[2]
-                    / "config"
-                    / (
-                        "mcb_industrial_"
-                        "model_whitelist.yaml"
-                    )
-                )
                 default_workspace = (
                     Path(__file__).resolve().parents[4]
+                )
+                configured_whitelist = Path(
+                    self._string(
+                        "industrial_model_whitelist"
+                    )
+                )
+                config_path = (
+                    configured_whitelist
+                    if configured_whitelist.is_absolute()
+                    else default_workspace
+                    / configured_whitelist
                 )
                 asset_workspace = Path(
                     os.environ.get(
@@ -1682,6 +1692,14 @@ def create_generator_node_class():
             except ValueError as exc:
                 raise GenerationError('NUM_SAMPLES_OUT_OF_RANGE', str(exc)) from exc
             camera_info, unused_transform = self._preflight()
+            plan_profile = self._string(
+                "plan_profile"
+            )
+            if plan_profile != "trial_800":
+                raise GenerationError(
+                    "UNSUPPORTED_PLAN_PROFILE",
+                    plan_profile,
+                )
             plans = build_trial_plans(
                 self._integer('random_seed')
             )

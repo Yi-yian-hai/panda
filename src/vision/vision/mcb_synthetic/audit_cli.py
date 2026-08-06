@@ -7,6 +7,10 @@ import math
 from pathlib import Path
 
 from .dataset_writer import SAMPLE_ID_PATTERN, SPLITS, ensure_json_finite
+from .audit import (
+    audit_dataset as audit_dataset_v3,
+    validate_trial_quota,
+)
 from .labels import parse_yolo_obb_line
 from .projection import polygon_signed_area
 
@@ -195,6 +199,111 @@ def audit_dataset(dataset_root, write_summary=False):
             json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=2, sort_keys=True) + '\n',
             encoding='utf-8',
         )
+    return AuditReport(not errors, tuple(errors), summary)
+
+
+
+_legacy_audit_dataset = audit_dataset
+
+
+def _manifest_looks_v3(dataset_root):
+    """Detect V3 from committed metadata, not manifest defaults."""
+
+    root = Path(dataset_root).expanduser().resolve()
+    manifest_path = (
+        root
+        / "manifests"
+        / "samples.jsonl"
+    )
+
+    if not manifest_path.is_file():
+        return False
+
+    for line in manifest_path.read_text(
+        encoding="utf-8"
+    ).splitlines():
+        if not line.strip():
+            continue
+
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            return False
+
+        relative_metadata = (
+            record.get("files", {})
+            .get("metadata")
+        )
+        if not isinstance(
+            relative_metadata,
+            str,
+        ):
+            return False
+
+        metadata_path = (
+            root / relative_metadata
+        ).resolve()
+
+        try:
+            metadata_path.relative_to(root)
+        except ValueError:
+            return False
+
+        if not metadata_path.is_file():
+            return False
+
+        try:
+            metadata = json.loads(
+                metadata_path.read_text(
+                    encoding="utf-8"
+                )
+            )
+        except json.JSONDecodeError:
+            return False
+
+        return (
+            metadata.get("schema_version")
+            == 2
+        )
+
+    return False
+
+def audit_dataset(dataset_root, write_summary=False):
+    if not _manifest_looks_v3(dataset_root):
+        return _legacy_audit_dataset(
+            dataset_root,
+            write_summary=write_summary,
+        )
+
+    root = Path(dataset_root).expanduser().resolve()
+    summary_object = audit_dataset_v3(root)
+    errors = list(summary_object.errors)
+    quota_valid = True
+    try:
+        validate_trial_quota(summary_object)
+    except ValueError as exc:
+        quota_valid = False
+        errors.append(str(exc))
+
+    summary = summary_object.as_dict()
+    summary["quota_valid"] = quota_valid
+    summary["valid"] = not errors
+    summary["error_count"] = len(errors)
+    summary["errors"] = list(errors)
+
+    if write_summary:
+        (root / "dataset_summary.json").write_text(
+            json.dumps(
+                summary,
+                ensure_ascii=False,
+                allow_nan=False,
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
     return AuditReport(not errors, tuple(errors), summary)
 
 
