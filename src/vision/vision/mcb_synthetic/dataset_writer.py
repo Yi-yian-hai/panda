@@ -44,6 +44,9 @@ class SamplePayload:
     label_line: str
     metadata: dict
     preview_png: bytes
+    sample_kind: str = 'positive'
+    pose_mode: str | None = 'upright'
+    negative_kind: str | None = None
 
 
 class DatasetWriter:
@@ -165,7 +168,34 @@ class DatasetWriter:
             raise ValueError('invalid sample_id: {0}'.format(payload.sample_id))
         if payload.split not in SPLITS:
             raise ValueError('invalid split: {0}'.format(payload.split))
-        parse_yolo_obb_line(payload.label_line)
+
+        if payload.sample_kind == 'positive':
+            if payload.pose_mode not in ('upright', 'sideways', 'inverted'):
+                raise ValueError('positive sample requires a valid pose_mode')
+            if payload.negative_kind is not None:
+                raise ValueError('positive sample cannot define negative_kind')
+            if not payload.label_line.strip():
+                raise ValueError('positive sample requires a nonempty label')
+            parse_yolo_obb_line(payload.label_line)
+        elif payload.sample_kind == 'hard_negative':
+            if payload.pose_mode is not None:
+                raise ValueError('hard_negative sample cannot define pose_mode')
+            if payload.negative_kind not in (
+                'empty_scene',
+                'industrial_clutter',
+                'similar_object',
+                'extreme_occlusion',
+            ):
+                raise ValueError(
+                    'hard_negative sample requires a valid negative_kind'
+                )
+            if payload.label_line.strip():
+                raise ValueError('hard_negative label must be empty')
+        else:
+            raise ValueError(
+                'invalid sample_kind: {0}'.format(payload.sample_kind)
+            )
+
         ensure_json_finite(payload.metadata)
         if payload.metadata.get('sample_id') not in (None, payload.sample_id):
             raise ValueError('metadata sample_id does not match payload')
@@ -188,9 +218,14 @@ class DatasetWriter:
         if any(path.exists() for path in paths.values()):
             raise FileExistsError('sample already exists: {0}'.format(payload.sample_id))
         metadata_bytes = (json.dumps(payload.metadata, ensure_ascii=False, allow_nan=False, sort_keys=True, indent=2) + '\n').encode('utf-8')
+        label_bytes = (
+            (payload.label_line.rstrip() + '\n').encode('utf-8')
+            if payload.sample_kind == 'positive'
+            else b''
+        )
         content = {
             'image': payload.rgb_png,
-            'label': (payload.label_line.rstrip() + '\n').encode('utf-8'),
+            'label': label_bytes,
             'depth': payload.depth_npy,
             'metadata': metadata_bytes,
             'preview': payload.preview_png,
@@ -206,7 +241,13 @@ class DatasetWriter:
                 'split': payload.split,
                 'seed': int(payload.seed),
                 'scene_group_id': str(payload.scene_group_id),
-                'files': {name: str(path.relative_to(self.root)) for name, path in paths.items()},
+                'sample_kind': payload.sample_kind,
+                'pose_mode': payload.pose_mode,
+                'negative_kind': payload.negative_kind,
+                'files': {
+                    name: str(path.relative_to(self.root))
+                    for name, path in paths.items()
+                },
             }
             self._commit_manifest(record)
             manifest_committed = True
