@@ -373,6 +373,45 @@ def build_v3_identity(plan, attempt):
         ),
     }
 
+DEFAULT_REQUIRED_SCENE_ENTITIES = (
+    "dg_transfer_conveyor_infeed",
+    "dg_transfer_conveyor_buffer",
+    "dg_transfer_conveyor_outfeed",
+    "dg_shared_assembly_station",
+    "dg_robot3_overhead_rgbd_camera",
+)
+
+
+def validate_required_scene_entities(
+    required_entities,
+    query,
+):
+    # Fail closed unless every required baseline entity exists.
+    names = tuple(
+        str(name).strip()
+        for name in required_entities
+        if str(name).strip()
+    )
+    if not names:
+        raise GenerationError(
+            "REQUIRED_SCENE_ENTITIES_EMPTY"
+        )
+
+    missing = []
+    for name in names:
+        response = query(name)
+        if not bool(getattr(response, "success", False)):
+            missing.append(name)
+
+    if missing:
+        raise GenerationError(
+            "SCENE_INCOMPLETE",
+            ",".join(missing),
+        )
+
+    return names
+
+
 def wait_for_transform(
     lookup,
     timeout_sec,
@@ -446,6 +485,7 @@ def create_generator_node_class():
                 'discard_frames_after_scene_change': 3,
                 'frame_wait_timeout_sec': 20.0,
                 'service_wait_timeout_sec': 10.0,
+                'required_scene_entities': list(DEFAULT_REQUIRED_SCENE_ENTITIES),
                 'require_full_obb_inside_image': True,
                 'minimum_projected_area_px': 400.0,
                 'pickup_center_x': -1.11053,
@@ -1859,6 +1899,12 @@ def create_generator_node_class():
                     last_error = None
                     for attempt in range(1, self._integer('maximum_sample_retries') + 1):
                         try:
+                            validate_required_scene_entities(
+                                self.get_parameter(
+                                    'required_scene_entities'
+                                ).value,
+                                self._query_entity,
+                            )
                             outputs.append(
                                 handler(
                                     plan,
@@ -1888,6 +1934,12 @@ def create_generator_node_class():
                             self.get_logger().warning(
                                 '样本 %s 第%d次尝试拒绝: %s' % (sample_id, attempt, exc)
                             )
+                            if getattr(
+                                exc,
+                                'reason',
+                                '',
+                            ) == 'SCENE_INCOMPLETE':
+                                raise
                         finally:
                             self._cleanup()
                     if last_error is not None:
