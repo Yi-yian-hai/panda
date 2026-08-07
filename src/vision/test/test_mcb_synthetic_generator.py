@@ -25,6 +25,7 @@ from vision.mcb_synthetic.generator_node import (  # noqa: E402
     wait_for_entity_presence,
     validate_preflight_snapshot,
     validate_projection_for_sample,
+    load_matrix80_workpiece_profile,
 )
 from vision.mcb_synthetic.types import ProjectionResult  # noqa: E402
 from vision.workpiece_profile import load_workpiece_catalog  # noqa: E402
@@ -158,6 +159,21 @@ class TestDepthPersistence(unittest.TestCase):
 
 
 class TestSampleAdmission(unittest.TestCase):
+
+    def test_matrix80_profile_binding_is_fixed_to_legacy_surrogate(self):
+        profile = load_matrix80_workpiece_profile(Path(__file__).parents[1] / "config" / "workpiece_catalog.yaml")
+        self.assertEqual(profile.workpiece_id, "dg_mcb_2p_dataset_static")
+        self.assertEqual((profile.profile_role, profile.spec_resolver_eligible), ("simulation_surrogate", False))
+        self.assertEqual((profile.class_id, profile.gazebo.model, profile.gazebo.collision), (0, "dg_mcb_2p_dataset_static", "main_collision"))
+
+    def test_matrix80_binding_rejects_physical_product_substitution(self, tmp_path=None):
+        import tempfile
+        source = (Path(__file__).parents[1] / "config" / "workpiece_catalog.yaml").read_text()
+        source = source.replace("profile_role: simulation_surrogate", "profile_role: physical_product", 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.yaml"; path.write_text(source)
+            with self.assertRaisesRegex(GenerationError, "MATRIX80_PROFILE_INCOMPATIBLE"):
+                load_matrix80_workpiece_profile(path)
 
     def metadata_arguments(self):
         return dict(identity={}, topics={}, synchronization={}, image={}, camera_info={},

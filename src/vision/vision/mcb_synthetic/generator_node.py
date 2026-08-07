@@ -13,7 +13,8 @@ from pathlib import Path
 import threading
 import time
 
-from vision.workpiece_profile import profile_geometry_metadata, profile_identity_metadata
+from vision.workpiece_profile import (
+    load_workpiece_catalog, profile_geometry_metadata, profile_identity_metadata)
 
 from .augmentation import (
     AugmentationConfig,
@@ -57,6 +58,30 @@ from .visibility import (
     measure_depth_visibility,
     validate_extreme_occlusion,
 )
+
+MATRIX80_WORKPIECE_ID = "dg_mcb_2p_dataset_static"
+
+
+def load_matrix80_workpiece_profile(catalog_path):
+    try:
+        profile = load_workpiece_catalog(catalog_path).get(MATRIX80_WORKPIECE_ID)
+        dimensions = profile.geometry.semantic_dimensions_m
+        axes = profile.geometry.semantic_axis_mapping
+        compatible = (
+            profile.workpiece_id == MATRIX80_WORKPIECE_ID
+            and profile.class_id == 0 and profile.class_name == "mcb" and profile.family == "mcb"
+            and profile.profile_role == "simulation_surrogate"
+            and profile.spec_resolver_eligible is False
+            and profile.gazebo.model == MATRIX80_WORKPIECE_ID
+            and profile.gazebo.collision == "main_collision"
+            and (axes.length, axes.width, axes.height) == ("y", "x", "z")
+            and all(math.isclose(a, b, abs_tol=1e-12) for a, b in
+                    zip((dimensions.length, dimensions.width, dimensions.height), (.070, .036, .082))))
+    except Exception as exc:
+        raise GenerationError("MATRIX80_PROFILE_INCOMPATIBLE", str(exc)) from exc
+    if not compatible:
+        raise GenerationError("MATRIX80_PROFILE_INCOMPATIBLE")
+    return profile
 from .types import CameraModel, ScenePose, quaternion_matrix, rotate_point
 
 
@@ -925,7 +950,7 @@ def create_generator_node_class():
             )
 
         def _make_positive_sample(
-            self, plan, attempt, geometry, model_xml, writer,
+            self, plan, attempt, geometry, model_xml, writer, workpiece_profile,
         ):
             seed = attempt_seed(plan, attempt)
             sampled = sample_pose_mode(
@@ -976,7 +1001,7 @@ def create_generator_node_class():
                 bool(self.get_parameter('require_full_obb_inside_image').value),
                 self._number('minimum_projected_area_px'),
             )
-            label = serialize_yolo_obb(0, projection.obb_corners_normalized)
+            label = serialize_yolo_obb(workpiece_profile.class_id, projection.obb_corners_normalized)
             augmentation_plan = sample_augmentation(
                 AugmentationConfig(),
                 plan.augmentation_seed,
@@ -1059,6 +1084,7 @@ def create_generator_node_class():
                     'short_side_geometrically_graspable': horizontal[1] + 2.0 * safety <= maximum,
                     'long_side_geometrically_graspable': horizontal[0] + 2.0 * safety <= maximum,
                 },
+                workpiece_profile=workpiece_profile,
                 randomization={
                     'rgb_augmentation':
                         augmentation_to_metadata(
@@ -1870,6 +1896,8 @@ def create_generator_node_class():
             plans = build_trial_plans(
                 self._integer('random_seed')
             )
+            workpiece_profile = load_matrix80_workpiece_profile(
+                Path(get_package_share_directory('vision')) / 'config' / 'workpiece_catalog.yaml')
             for stale_name in (
                 DATASET_TARGET_ENTITY,
                 DATASET_OCCLUDER_PREFIX + '0',
@@ -1885,6 +1913,10 @@ def create_generator_node_class():
                 raise GenerationError('DATASET_MODEL_MISSING', str(model_path))
             model_xml = model_path.read_text(encoding='utf-8')
             geometry = load_box_geometry(model_path, 'main_collision')
+            semantic = workpiece_profile.geometry.semantic_dimensions_m
+            if not all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip(
+                    geometry.size_m, (semantic.width, semantic.length, semantic.height))):
+                raise GenerationError('MATRIX80_PROFILE_INCOMPATIBLE', 'collision geometry mismatch')
             writer = DatasetWriter(self._string('dataset_root'))
             if bool(self.get_parameter('resume').value):
                 for sample_id in writer.find_incomplete_samples():
@@ -1911,7 +1943,8 @@ def create_generator_node_class():
                     sample_id = plan.sample_id
                     handler_name = sample_handler_name(plan)
                     handlers = {
-                        "positive": self._make_positive_sample,
+                        "positive": lambda p, a, g, m, w: self._make_positive_sample(
+                            p, a, g, m, w, workpiece_profile),
                         "empty_scene":
                             self._make_empty_scene_sample,
                         "industrial_clutter":
