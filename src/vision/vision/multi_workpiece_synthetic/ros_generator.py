@@ -1,8 +1,10 @@
 """ROS/Gazebo orchestration for one deterministic Pilot30 sample."""
 
 from pathlib import Path
+import time
 
 from vision.mcb_synthetic.capture import stamp_seconds
+from vision.mcb_synthetic.gazebo_client import DATASET_TARGET_ENTITY
 from vision.mcb_synthetic.generator_node import (
     GenerationError,
     _position_tuple,
@@ -30,22 +32,47 @@ from .representation_geometry import load_visual_representation_geometry
 from .writer import MultiWorkpieceDatasetWriter, PilotSamplePayload
 
 
+def wait_for_stable_absence(
+        query, required_confirmations=10, maximum_checks=50, pause=None):
+    """Require consecutive absent states before a deleted name is reused."""
+    required_confirmations = int(required_confirmations)
+    maximum_checks = int(maximum_checks)
+    if required_confirmations < 1 or maximum_checks < required_confirmations:
+        raise ValueError("ENTITY_ABSENCE_STABILITY_CONFIG_INVALID")
+    consecutive = 0
+    for check_index in range(maximum_checks):
+        if bool(query().success):
+            consecutive = 0
+        else:
+            consecutive += 1
+            if consecutive >= required_confirmations:
+                return True
+        if pause is not None and check_index + 1 < maximum_checks:
+            pause()
+    raise GenerationError("ENTITY_ABSENCE_STABILITY_TIMEOUT")
+
+
 def execute_pose_attempts(
-        maximum_attempts, operation, cleanup, on_rejection=None):
+        maximum_attempts, operation, cleanup, on_rejection=None,
+        before_retry=None):
     """Execute exactly maximum_attempts total pose attempts, numbered at zero."""
     maximum_attempts = int(maximum_attempts)
     if maximum_attempts < 1:
         raise ValueError("MAXIMUM_SAMPLE_RETRIES_INVALID")
     last_error = None
     for attempt_index in range(maximum_attempts):
+        admission_error = None
         try:
             return operation(attempt_index)
         except PoseAdmissionError as exc:
             last_error = exc
-            if on_rejection is not None:
-                on_rejection(attempt_index, exc)
+            admission_error = exc
         finally:
             cleanup()
+        if on_rejection is not None:
+            on_rejection(attempt_index, admission_error)
+        if attempt_index + 1 < maximum_attempts and before_retry is not None:
+            before_retry()
     raise GenerationError(
         "MAXIMUM_SAMPLE_RETRIES_EXCEEDED", str(last_error))
 
@@ -179,8 +206,15 @@ def create_multi_workpiece_generator_node_class():
                     f"{plan.sample_id} attempt {attempt_index + 1} "
                     f"rejected: {error}")
 
+            def prepare_retry():
+                wait_for_stable_absence(
+                    lambda: self._query_entity(DATASET_TARGET_ENTITY),
+                    required_confirmations=10,
+                    maximum_checks=50,
+                    pause=lambda: time.sleep(0.02))
+
             return execute_pose_attempts(
                 self._integer("maximum_sample_retries"),
-                operation, self._cleanup, rejected)
+                operation, self._cleanup, rejected, prepare_retry)
 
     return MultiWorkpieceSyntheticGeneratorNode

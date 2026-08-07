@@ -13,7 +13,8 @@ from vision.multi_workpiece_synthetic.generator_node import (
     PoseAdmissionError, sample_scene_pose, serialize_single_target_label, validate_pilot_profile,
     validate_single_target_projection)
 from vision.multi_workpiece_synthetic.planning import build_pilot30_plans
-from vision.multi_workpiece_synthetic.ros_generator import execute_pose_attempts
+from vision.multi_workpiece_synthetic.ros_generator import (
+    execute_pose_attempts, wait_for_stable_absence)
 from vision.workpiece_profile import load_workpiece_catalog
 
 VISION=Path(__file__).parents[1]; CATALOG=load_workpiece_catalog(VISION/"config/workpiece_catalog.yaml")
@@ -64,14 +65,17 @@ def test_retry_pose_varies_deterministically_without_leaving_bounds():
 
 
 def test_pose_retry_count_attempt_numbers_and_cleanup_are_exact():
-    attempts=[]; cleanups=[]
+    attempts=[]; cleanups=[]; preparations=[]
     def operation(attempt):
         attempts.append(attempt)
         raise PoseAdmissionError("TARGET_PROJECTION_TOO_SMALL")
     with pytest.raises(RuntimeError,match="MAXIMUM_SAMPLE_RETRIES_EXCEEDED"):
-        execute_pose_attempts(3,operation,lambda:cleanups.append(True))
+        execute_pose_attempts(
+            3,operation,lambda:cleanups.append(True),
+            before_retry=lambda:preparations.append(True))
     assert attempts==[0,1,2]
     assert len(cleanups)==3
+    assert len(preparations)==2
 
 
 def test_pose_retry_stops_after_success_and_fatal_errors_are_not_retried():
@@ -90,6 +94,20 @@ def test_pose_retry_stops_after_success_and_fatal_errors_are_not_retried():
     with pytest.raises(RuntimeError,match="SCENE_INCOMPLETE"):
         execute_pose_attempts(10,fatal,lambda:cleanups.append(True))
     assert attempts==[0] and len(cleanups)==1
+
+
+def test_retry_waits_for_consecutive_absent_entity_states():
+    states=iter((False,False,True,False,False,False))
+    pauses=[]
+    assert wait_for_stable_absence(
+        lambda:type("R",(),{"success":next(states)})(),
+        required_confirmations=3,maximum_checks=10,
+        pause=lambda:pauses.append(True))
+    assert len(pauses)==5
+    with pytest.raises(RuntimeError,match="ENTITY_ABSENCE_STABILITY_TIMEOUT"):
+        wait_for_stable_absence(
+            lambda:type("R",(),{"success":True})(),
+            required_confirmations=2,maximum_checks=3,pause=lambda:None)
 
 
 def test_wrong_gazebo_binding_is_rejected():
