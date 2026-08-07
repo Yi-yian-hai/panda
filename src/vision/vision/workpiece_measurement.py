@@ -134,3 +134,68 @@ def select_robust_depth_samples(depth_m, mask, config):
     return DepthSampleResult(True, None, u.astype(np.float64), v.astype(np.float64), values,
                              sampled, valid_count, retained, valid_fraction,
                              retained_fraction, float(np.median(values)))
+
+
+def backproject_pixels(u, v, depth_m, intrinsics):
+    u = np.asarray(u, dtype=np.float64)
+    v = np.asarray(v, dtype=np.float64)
+    depth = np.asarray(depth_m, dtype=np.float64)
+    if u.ndim != 1 or u.shape != v.shape or u.shape != depth.shape:
+        raise ValueError("BACKPROJECTION_SHAPE_MISMATCH")
+    if not (np.all(np.isfinite(u)) and np.all(np.isfinite(v)) and
+            np.all(np.isfinite(depth)) and np.all(depth > 0)):
+        raise ValueError("BACKPROJECTION_INPUT_INVALID")
+    x = (u - intrinsics.cx) * depth / intrinsics.fx
+    y = (v - intrinsics.cy) * depth / intrinsics.fy
+    return np.column_stack((x, y, depth))
+
+
+def _measurement_invalid(reason, samples, camera_frame):
+    return MeasurementResult(
+        False, reason, samples.valid_depth_fraction, samples.retained_depth_fraction,
+        samples.sampled_pixel_count, samples.valid_depth_count, samples.filtered_depth_count,
+        None, None, None, None, None, "insufficient_view_geometry", camera_frame)
+
+
+def measure_workpiece_rgbd(depth_image, encoding, intrinsics, obb,
+                           config=MeasurementConfig()):
+    depth = depth_to_metres(depth_image, encoding)
+    if depth.shape != (intrinsics.height, intrinsics.width):
+        raise ValueError("DEPTH_CAMERA_DIMENSION_MISMATCH")
+    mask = build_eroded_obb_mask(depth.shape, obb, config.erosion_pixels)
+    samples = select_robust_depth_samples(depth, mask, config)
+    if not samples.valid:
+        return _measurement_invalid(samples.failure_reason, samples, intrinsics.camera_frame)
+    points = backproject_pixels(samples.pixel_u, samples.pixel_v, samples.depth_m, intrinsics)
+    center = np.mean(points, axis=0)
+    centered = points - center
+    _, _, vh = np.linalg.svd(centered, full_matrices=False)
+    normal = vh[-1]
+    residual = np.abs(centered @ normal)
+    if float(np.percentile(residual, config.upper_extent_percentile)) > config.maximum_plane_residual_m:
+        return _measurement_invalid("NONPLANAR_VISIBLE_SURFACE", samples, intrinsics.camera_frame)
+    tangent = np.array([math.cos(obb.angle_rad) / intrinsics.fx,
+                        math.sin(obb.angle_rad) / intrinsics.fy, 0.0])
+    tangent = tangent - np.dot(tangent, normal) * normal
+    tangent_norm = np.linalg.norm(tangent)
+    if not math.isfinite(float(tangent_norm)) or tangent_norm <= 1e-12:
+        return _measurement_invalid("PLANAR_AXIS_DEGENERATE", samples, intrinsics.camera_frame)
+    long_axis = tangent / tangent_norm
+    short_axis = np.cross(normal, long_axis)
+    short_axis /= np.linalg.norm(short_axis)
+    extents = []
+    for axis in (long_axis, short_axis):
+        projected = centered @ axis
+        extents.append(float(np.percentile(projected, config.upper_extent_percentile) -
+                             np.percentile(projected, config.lower_extent_percentile)))
+    long_side, short_side = sorted(extents, reverse=True)
+    if (not all(math.isfinite(v) for v in (long_side, short_side)) or
+            short_side < config.minimum_extent_m or
+            long_side > config.maximum_extent_m):
+        return _measurement_invalid("PLANAR_EXTENT_OUT_OF_RANGE", samples, intrinsics.camera_frame)
+    distance = float(np.median(np.linalg.norm(points, axis=1)))
+    return MeasurementResult(
+        True, None, samples.valid_depth_fraction, samples.retained_depth_fraction,
+        samples.sampled_pixel_count, samples.valid_depth_count, samples.filtered_depth_count,
+        distance, samples.median_depth_z_m, long_side, short_side, None,
+        "rgbd_planar_estimate", intrinsics.camera_frame)
