@@ -38,6 +38,8 @@ setup(
             'mcb_3d_grasp = vision.mcb_3d_grasp_node:main',
             'mcb_synthetic_generate = vision.mcb_synthetic.generator_node:main',
             'multi_workpiece_synthetic_generate = vision.multi_workpiece_synthetic.generator_node:main',
+            'multi_workpiece_pilot_check = vision.multi_workpiece_synthetic.checker:main',
+            'multi_workpiece_contact_sheet = vision.multi_workpiece_synthetic.contact_sheet:main',
             'mcb_dataset_audit = vision.mcb_synthetic.audit_cli:main',
             'mcb_dataset_preview = vision.mcb_synthetic.preview_cli:main',
             'mcb_obb_train = vision.mcb_synthetic.train_cli:main',
