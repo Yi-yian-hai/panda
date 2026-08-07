@@ -105,5 +105,20 @@ def test_checker_rejects_duplicate_manifest_id(tmp_path):
         check_pilot_dataset(tmp_path, ROOT_SEED, CATALOG)
 
 
+def test_checker_accepts_only_label_serialization_rounding_error(tmp_path):
+    complete_dataset(tmp_path)
+    plan = build_pilot30_plans(ROOT_SEED, CATALOG)[0]
+    paths = MultiWorkpieceDatasetWriter(tmp_path).paths_for(
+        plan.sample_id, plan.split)
+    metadata = json.loads(paths["metadata"].read_text())
+    metadata["ground_truth_obb"]["corners_normalized"][0][0] += 4e-9
+    paths["metadata"].write_text(json.dumps(metadata))
+    assert check_pilot_dataset(tmp_path, ROOT_SEED, CATALOG)["valid"] is True
+    metadata["ground_truth_obb"]["corners_normalized"][0][0] += 1e-4
+    paths["metadata"].write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="LABEL_OBB_MISMATCH"):
+        check_pilot_dataset(tmp_path, ROOT_SEED, CATALOG)
+
+
 def test_checker_console_target_is_callable():
     assert callable(checker_main)

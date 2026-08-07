@@ -2,6 +2,7 @@
 
 from collections import Counter
 import json
+import math
 from pathlib import Path
 
 from vision.mcb_synthetic.labels import parse_yolo_obb_line
@@ -67,6 +68,23 @@ def _safe_relative(root, value):
     except ValueError as exc:
         raise ValueError("ARTIFACT_PATH_INVALID") from exc
     return path.as_posix()
+
+
+def _obb_matches_serialized_label(metadata_corners, label_corners):
+    try:
+        values = tuple(
+            tuple(float(value) for value in point)
+            for point in metadata_corners)
+    except (TypeError, ValueError):
+        return False
+    if len(values) != 4 or any(len(point) != 2 for point in values):
+        return False
+    return all(
+        math.isfinite(actual)
+        and math.isclose(actual, serialized, rel_tol=0.0, abs_tol=1e-8)
+        for actual_point, serialized_point in zip(values, label_corners)
+        for actual, serialized in zip(actual_point, serialized_point)
+    )
 
 
 def check_pilot_dataset(root, root_seed, catalog):
@@ -143,7 +161,8 @@ def check_pilot_dataset(root, root_seed, catalog):
         obb = metadata.get("ground_truth_obb", {})
         if obb.get("class_id") != class_id:
             raise ValueError("LABEL_CLASS_MISMATCH")
-        if obb.get("corners_normalized") != [list(point) for point in corners]:
+        if not _obb_matches_serialized_label(
+                obb.get("corners_normalized"), corners):
             raise ValueError("LABEL_OBB_MISMATCH")
 
     split_counts = Counter(plan.split for plan in plans)
