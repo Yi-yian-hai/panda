@@ -13,6 +13,8 @@ from pathlib import Path
 import threading
 import time
 
+from vision.workpiece_profile import profile_geometry_metadata, profile_identity_metadata
+
 from .augmentation import (
     AugmentationConfig,
     apply_augmentation,
@@ -173,6 +175,7 @@ def build_sample_metadata(
     world_to_camera, entity_pose_world, model_geometry, projection,
     ground_truth_measurement, ground_truth_axes_world,
     ground_truth_graspability, randomization=None, visibility=None,
+    workpiece_profile=None,
 ):
     """Build schema-v2 metadata and reject NaN/Inf before file output."""
 
@@ -194,6 +197,19 @@ def build_sample_metadata(
         'visibility': dict(visibility or {}),
         'label_source': 'gazebo_truth_projection',
     }
+    if workpiece_profile is not None:
+        metadata.update({
+            'workpiece': profile_identity_metadata(workpiece_profile),
+            'nominal_geometry': profile_geometry_metadata(workpiece_profile),
+            'measurement_ground_truth': {
+                'source': 'gazebo_truth',
+                **dict(ground_truth_measurement),
+                'true_pose_world': dict(entity_pose_world),
+                'axes_world': dict(ground_truth_axes_world),
+                'obb_projection': dict(projection),
+            },
+            'specification': dict(workpiece_profile.specification),
+        })
     ensure_json_finite(metadata)
     return metadata
 

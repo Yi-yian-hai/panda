@@ -27,6 +27,7 @@ from vision.mcb_synthetic.generator_node import (  # noqa: E402
     validate_projection_for_sample,
 )
 from vision.mcb_synthetic.types import ProjectionResult  # noqa: E402
+from vision.workpiece_profile import load_workpiece_catalog  # noqa: E402
 
 
 class FakeRosStamp:
@@ -157,6 +158,36 @@ class TestDepthPersistence(unittest.TestCase):
 
 
 class TestSampleAdmission(unittest.TestCase):
+
+    def metadata_arguments(self):
+        return dict(identity={}, topics={}, synchronization={}, image={}, camera_info={},
+            world_to_camera={}, entity_pose_world={"position":[0,0,0], "quaternion_xyzw":[0,0,0,1]},
+            model_geometry={"size_m":[.036,.070,.082]}, projection={"obb_corners_px":[]},
+            ground_truth_measurement={"distance_camera_m":1.0,"length_m":.070,"width_m":.036,"height_m":.082},
+            ground_truth_axes_world={"long_axis":[0,1,0],"short_axis":[1,0,0]},
+            ground_truth_graspability={})
+
+    def test_legacy_metadata_call_remains_schema_v2_unchanged(self):
+        metadata = build_sample_metadata(**self.metadata_arguments())
+        self.assertEqual(metadata["schema_version"], 2)
+        self.assertNotIn("workpiece", metadata)
+        self.assertNotIn("nominal_geometry", metadata)
+        self.assertNotIn("measurement_ground_truth", metadata)
+
+    def test_schema_v2_adds_profile_metadata_without_replacing_legacy_fields(self):
+        profile = load_workpiece_catalog(Path(__file__).parents[1] / "config" / "workpiece_catalog.yaml").get("dg_mcb_2p_dataset_static")
+        arguments = self.metadata_arguments()
+        metadata = build_sample_metadata(**arguments, workpiece_profile=profile)
+        self.assertEqual(metadata["schema_version"], 2)
+        self.assertEqual(metadata["workpiece"]["workpiece_id"], "dg_mcb_2p_dataset_static")
+        self.assertEqual(metadata["workpiece"]["profile_role"], "simulation_surrogate")
+        self.assertIsNone(metadata["nominal_geometry"]["raw_cad_bbox_m"])
+        self.assertEqual(metadata["nominal_geometry"]["semantic_axis_mapping"], {"length":"y","width":"x","height":"z"})
+        self.assertEqual(metadata["measurement_ground_truth"]["source"], "gazebo_truth")
+        self.assertEqual(metadata["measurement_ground_truth"]["distance_camera_m"], 1.0)
+        self.assertEqual(metadata["specification"]["pole_count"], 2)
+        self.assertEqual(metadata["model_geometry"], arguments["model_geometry"])
+        self.assertEqual(metadata["ground_truth_measurement"], arguments["ground_truth_measurement"])
 
     def test_projection_outside_image_is_rejected(self):
         with self.assertRaises(GenerationError) as context:
