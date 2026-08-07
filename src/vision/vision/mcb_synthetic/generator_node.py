@@ -635,6 +635,21 @@ def create_generator_node_class():
             request.reference_frame = self._string('world_frame')
             return _service_call(self._get_state, request, self._number('service_wait_timeout_sec'))
 
+        def _query_scene_entity(self, entity_name):
+            entity_name = str(entity_name).strip()
+            if not entity_name:
+                raise GenerationError(
+                    'SCENE_ENTITY_NAME_EMPTY'
+                )
+            request = GetEntityState.Request()
+            request.name = entity_name
+            request.reference_frame = self._string('world_frame')
+            return _service_call(
+                self._get_state,
+                request,
+                self._number('service_wait_timeout_sec'),
+            )
+
         def _pose_message(self, scene_pose):
             pose = Pose()
             pose.position.x, pose.position.y, pose.position.z = scene_pose.position_world
@@ -1903,7 +1918,7 @@ def create_generator_node_class():
                                 self.get_parameter(
                                     'required_scene_entities'
                                 ).value,
-                                self._query_entity,
+                                self._query_scene_entity,
                             )
                             outputs.append(
                                 handler(

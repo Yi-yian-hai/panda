@@ -135,5 +135,67 @@ class TestRequiredSceneEntityGate(unittest.TestCase):
         )
 
 
+    def test_scene_gate_uses_read_only_scene_query(self):
+        source = (
+            VISION_ROOT
+            / "vision"
+            / "mcb_synthetic"
+            / "generator_node.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn(
+            "def _query_scene_entity(self, entity_name):",
+            source,
+        )
+
+        dataset_start = source.index(
+            "def _query_entity(self, entity_name):"
+        )
+        scene_start = source.index(
+            "def _query_scene_entity(self, entity_name):"
+        )
+        pose_start = source.index(
+            "def _pose_message(self, scene_pose):"
+        )
+
+        dataset_query = source[
+            dataset_start:scene_start
+        ]
+        scene_query = source[
+            scene_start:pose_start
+        ]
+
+        self.assertIn(
+            "require_dataset_entity_name",
+            dataset_query,
+        )
+        self.assertNotIn(
+            "require_dataset_entity_name",
+            scene_query,
+        )
+
+        loop_start = source.index(
+            "for attempt in range("
+        )
+        gate_start = source.index(
+            "validate_required_scene_entities(",
+            loop_start,
+        )
+        handler_start = source.index(
+            "outputs.append(",
+            gate_start,
+        )
+        gate_call = source[gate_start:handler_start]
+
+        self.assertIn(
+            "self._query_scene_entity",
+            gate_call,
+        )
+        self.assertNotIn(
+            "self._query_entity,",
+            gate_call,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
