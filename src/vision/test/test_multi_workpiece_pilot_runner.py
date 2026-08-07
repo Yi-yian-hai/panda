@@ -55,3 +55,12 @@ def test_runner_has_no_sample_count_override_and_requires_models():
     assert text.rfind("check_multi_workpiece_vision_pilot30.py") < text.rfind(
         "make_multi_workpiece_contact_sheet.py")
 
+
+def test_runner_suspends_nounset_only_while_sourcing_ros_environment():
+    text = RUNNER.read_text()
+    disable = text.index("set +u")
+    ros_setup = text.index("source /opt/ros/humble/setup.bash")
+    gazebo_setup = text.index("source /usr/share/gazebo/setup.sh")
+    worktree_setup = text.index('source "$WORKTREE/install/setup.bash"')
+    restore = text.index("set -u", disable)
+    assert disable < ros_setup < gazebo_setup < worktree_setup < restore

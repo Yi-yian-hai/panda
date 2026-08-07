@@ -10,9 +10,10 @@ from vision.mcb_synthetic.gazebo_client import require_dataset_entity_name
 from vision.mcb_synthetic.types import ProjectionResult
 from vision.mcb_synthetic.types import quaternion_matrix
 from vision.multi_workpiece_synthetic.generator_node import (
-    sample_scene_pose, serialize_single_target_label, validate_pilot_profile,
+    PoseAdmissionError, sample_scene_pose, serialize_single_target_label, validate_pilot_profile,
     validate_single_target_projection)
 from vision.multi_workpiece_synthetic.planning import build_pilot30_plans
+from vision.multi_workpiece_synthetic.ros_generator import execute_pose_attempts
 from vision.workpiece_profile import load_workpiece_catalog
 
 VISION=Path(__file__).parents[1]; CATALOG=load_workpiece_catalog(VISION/"config/workpiece_catalog.yaml")
@@ -47,6 +48,48 @@ def test_scene_pose_is_deterministic_bounded_and_has_small_variation():
         for corner in geometry.local_corners_8
     )
     assert lowest_world_z == pytest.approx(.742)
+
+
+def test_retry_pose_varies_deterministically_without_leaving_bounds():
+    plan=build_pilot30_plans(7,CATALOG)[0]
+    geometry=type("G",(),{"local_corners_8":((-0.04,-0.04,0),(0.04,-0.04,0),(0.04,0.04,0),(-0.04,0.04,0),(-0.04,-0.04,.08),(0.04,-0.04,.08),(0.04,0.04,.08),(-0.04,0.04,.08))})()
+    retry=sample_scene_pose(plan,geometry,-1.11053,-.83199,.08,.12,.741,.001,attempt_index=1)
+    assert retry==sample_scene_pose(plan,geometry,-1.11053,-.83199,.08,.12,.741,.001,attempt_index=1)
+    assert retry!=sample_scene_pose(plan,geometry,-1.11053,-.83199,.08,.12,.741,.001)
+    assert abs(retry.position_world[0]+1.11053)<=.08
+    assert abs(retry.position_world[1]+.83199)<=.12
+    retry_seed_plan=replace(plan,scene_seed=plan.scene_seed+1000003)
+    assert retry==sample_scene_pose(
+        retry_seed_plan,geometry,-1.11053,-.83199,.08,.12,.741,.001)
+
+
+def test_pose_retry_count_attempt_numbers_and_cleanup_are_exact():
+    attempts=[]; cleanups=[]
+    def operation(attempt):
+        attempts.append(attempt)
+        raise PoseAdmissionError("TARGET_PROJECTION_TOO_SMALL")
+    with pytest.raises(RuntimeError,match="MAXIMUM_SAMPLE_RETRIES_EXCEEDED"):
+        execute_pose_attempts(3,operation,lambda:cleanups.append(True))
+    assert attempts==[0,1,2]
+    assert len(cleanups)==3
+
+
+def test_pose_retry_stops_after_success_and_fatal_errors_are_not_retried():
+    attempts=[]; cleanups=[]
+    def succeeds(attempt):
+        attempts.append(attempt)
+        if attempt==0:
+            raise PoseAdmissionError("TARGET_OUT_OF_VIEW")
+        return "accepted"
+    assert execute_pose_attempts(3,succeeds,lambda:cleanups.append(True))=="accepted"
+    assert attempts==[0,1] and len(cleanups)==2
+    attempts.clear(); cleanups.clear()
+    def fatal(attempt):
+        attempts.append(attempt)
+        raise RuntimeError("SCENE_INCOMPLETE")
+    with pytest.raises(RuntimeError,match="SCENE_INCOMPLETE"):
+        execute_pose_attempts(10,fatal,lambda:cleanups.append(True))
+    assert attempts==[0] and len(cleanups)==1
 
 
 def test_wrong_gazebo_binding_is_rejected():

@@ -18,6 +18,7 @@ from vision.mcb_synthetic.types import CameraModel, ScenePose
 from vision.workpiece_profile import load_workpiece_catalog
 
 from .generator_node import (
+    PoseAdmissionError,
     sample_scene_pose,
     serialize_single_target_label,
     validate_pilot_profile,
@@ -27,6 +28,26 @@ from .metadata import build_pilot_metadata
 from .planning import build_pilot30_plans, pilot_plan_for_index
 from .representation_geometry import load_visual_representation_geometry
 from .writer import MultiWorkpieceDatasetWriter, PilotSamplePayload
+
+
+def execute_pose_attempts(
+        maximum_attempts, operation, cleanup, on_rejection=None):
+    """Execute exactly maximum_attempts total pose attempts, numbered at zero."""
+    maximum_attempts = int(maximum_attempts)
+    if maximum_attempts < 1:
+        raise ValueError("MAXIMUM_SAMPLE_RETRIES_INVALID")
+    last_error = None
+    for attempt_index in range(maximum_attempts):
+        try:
+            return operation(attempt_index)
+        except PoseAdmissionError as exc:
+            last_error = exc
+            if on_rejection is not None:
+                on_rejection(attempt_index, exc)
+        finally:
+            cleanup()
+    raise GenerationError(
+        "MAXIMUM_SAMPLE_RETRIES_EXCEEDED", str(last_error))
 
 
 def create_multi_workpiece_generator_node_class():
@@ -45,7 +66,8 @@ def create_multi_workpiece_generator_node_class():
             super().__init__()
             self.declare_parameter("pilot_profile", "pilot30_v1")
 
-        def _make_pilot_sample(self, plan, profile, geometry, model_xml, writer):
+        def _make_pilot_sample(
+                self, plan, profile, geometry, model_xml, writer, attempt_index):
             pose = sample_scene_pose(
                 plan, geometry,
                 self._number("pickup_center_x"),
@@ -54,6 +76,7 @@ def create_multi_workpiece_generator_node_class():
                 self._number("position_y_half_range_m"),
                 self._number("working_plane_z"),
                 self._number("plane_clearance_m"),
+                attempt_index=attempt_index,
             )
             self._spawn_target(model_xml, pose)
             self._set_target_pose(pose)
@@ -75,11 +98,17 @@ def create_multi_workpiece_generator_node_class():
                 float(camera_info.k[0]), float(camera_info.k[4]),
                 float(camera_info.k[2]), float(camera_info.k[5]),
                 str(camera_info.distortion_model), self._string("camera_frame"))
-            projection = project_model_geometry(
-                geometry, truth_pose,
-                _transform_matrix(transform_stamped.transform), camera)
-            validate_single_target_projection(
-                projection, self._number("minimum_projected_area_px"))
+            try:
+                projection = project_model_geometry(
+                    geometry, truth_pose,
+                    _transform_matrix(transform_stamped.transform), camera)
+                validate_single_target_projection(
+                    projection, self._number("minimum_projected_area_px"))
+            except PoseAdmissionError:
+                raise
+            except ValueError as exc:
+                raise PoseAdmissionError(
+                    "TARGET_PROJECTION_INVALID", str(exc)) from exc
             label = serialize_single_target_label(profile, projection)
             rgb_png, depth_npy, preview_png, unused_dtype, unused_scale = (
                 self._encode_images(
@@ -137,15 +166,21 @@ def create_multi_workpiece_generator_node_class():
             if not model_path.is_file():
                 raise GenerationError("PILOT_MODEL_MISSING", str(model_path))
             writer = MultiWorkpieceDatasetWriter(self._string("dataset_root"))
-            try:
+            model_xml = model_path.read_text(encoding="utf-8")
+            def operation(attempt_index):
                 validate_required_scene_entities(
                     self.get_parameter("required_scene_entities").value,
                     self._query_scene_entity)
                 return self._make_pilot_sample(
-                    plan, profile, geometry,
-                    model_path.read_text(encoding="utf-8"), writer)
-            finally:
-                self._cleanup()
+                    plan, profile, geometry, model_xml, writer, attempt_index)
+
+            def rejected(attempt_index, error):
+                self.get_logger().warning(
+                    f"{plan.sample_id} attempt {attempt_index + 1} "
+                    f"rejected: {error}")
+
+            return execute_pose_attempts(
+                self._integer("maximum_sample_retries"),
+                operation, self._cleanup, rejected)
 
     return MultiWorkpieceSyntheticGeneratorNode
-

@@ -15,6 +15,16 @@ _PILOT_BY_ID = {
 }
 
 
+class PoseAdmissionError(ValueError):
+    """A sample-local pose/projection rejection eligible for pose resampling."""
+
+    def __init__(self, reason, detail=""):
+        self.reason = str(reason)
+        self.detail = str(detail)
+        super().__init__(
+            self.reason if not self.detail else f"{self.reason}: {self.detail}")
+
+
 def validate_pilot_profile(profile):
     """Return only an exact approved physical-product Pilot binding."""
     expected = _PILOT_BY_ID.get(profile.workpiece_id)
@@ -43,13 +53,17 @@ def _tilt_for_plan(plan, rng):
 
 def sample_scene_pose(
     plan, geometry, center_x, center_y, x_half_range, y_half_range,
-    working_plane_z, plane_clearance_m,
+    working_plane_z, plane_clearance_m, attempt_index=0,
 ):
     """Sample one deterministic, bounded and plane-safe Pilot scene pose."""
     bounds = tuple(float(value) for value in (x_half_range, y_half_range, plane_clearance_m))
     if not all(math.isfinite(value) and value >= 0.0 for value in bounds):
         raise ValueError("PILOT_POSE_BOUND_INVALID")
-    rng = random.Random(int(plan.scene_seed))
+    attempt_index = int(attempt_index)
+    if attempt_index < 0:
+        raise ValueError("PILOT_ATTEMPT_INDEX_INVALID")
+    seed = int(plan.scene_seed) + attempt_index * 1000003
+    rng = random.Random(seed)
     roll, pitch = _tilt_for_plan(plan, rng)
     yaw = rng.uniform(-math.pi, math.pi)
     orientation = ScenePose.from_rpy((0.0, 0.0, 0.0), roll, pitch, yaw)
@@ -68,13 +82,13 @@ def sample_scene_pose(
 def validate_single_target_projection(projection, minimum_area_px):
     """Fail closed unless the target OBB is fully visible and large enough."""
     if not projection.fully_inside_image:
-        raise ValueError("TARGET_OUT_OF_VIEW")
+        raise PoseAdmissionError("TARGET_OUT_OF_VIEW")
     area = float(projection.projected_area_px)
     threshold = float(minimum_area_px)
     if not math.isfinite(area) or not math.isfinite(threshold) or threshold < 0.0:
         raise ValueError("TARGET_PROJECTION_INVALID")
     if area < threshold:
-        raise ValueError("TARGET_PROJECTION_TOO_SMALL")
+        raise PoseAdmissionError("TARGET_PROJECTION_TOO_SMALL")
     return projection
 
 
@@ -103,7 +117,7 @@ def main(args=None):
     exit_code = 0
     try:
         node.run()
-    except (RuntimeError, TimeoutError, KeyboardInterrupt) as exc:
+    except (RuntimeError, ValueError, TimeoutError, KeyboardInterrupt) as exc:
         node.get_logger().error(str(exc))
         exit_code = 1
     finally:

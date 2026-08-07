@@ -52,9 +52,11 @@ record_command()
 }
 
 if [ "${MWV1_SKIP_ENV_SETUP:-0}" != "1" ]; then
+    set +u
     source /opt/ros/humble/setup.bash
     source /usr/share/gazebo/setup.sh
     source "$WORKTREE/install/setup.bash"
+    set -u
 fi
 
 if [ "${MWV1_DRY_RUN:-0}" != "1" ]; then
