@@ -12,6 +12,9 @@ from vision.workpiece_profile import (
     SemanticDimensions,
     WorkpieceCatalog,
     WorkpieceProfile,
+    load_workpiece_catalog,
+    profile_geometry_metadata,
+    profile_identity_metadata,
 )
 
 
@@ -116,3 +119,63 @@ def test_class_mapping_conflicts_are_rejected():
 def test_unknown_catalog_id_is_explicit():
     with pytest.raises(KeyError, match="UNKNOWN_WORKPIECE_ID"):
         WorkpieceCatalog((make_profile(),)).get("missing")
+
+
+def test_catalog_yaml_loads_four_phase_one_profiles():
+    catalog = load_workpiece_catalog(CATALOG_PATH)
+    assert tuple(p.workpiece_id for p in catalog.profiles) == (
+        "dg_mcb_2p_dataset_static", "chint_nxb63_2p", "chint_cjx2", "chint_sak25")
+
+
+def test_duplicate_yaml_workpiece_key_is_rejected(tmp_path):
+    path = tmp_path / "duplicate.yaml"
+    path.write_text("workpieces:\n  duplicate: {}\n  duplicate: {}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="DUPLICATE_YAML_KEY: duplicate"):
+        load_workpiece_catalog(path)
+
+
+def test_legacy_and_chint_mcb_are_independent_profiles():
+    catalog = load_workpiece_catalog(CATALOG_PATH)
+    legacy = catalog.get("dg_mcb_2p_dataset_static")
+    physical = catalog.get("chint_nxb63_2p")
+    assert legacy != physical and legacy.manufacturer is None
+    assert (legacy.profile_role, legacy.spec_resolver_eligible) == ("simulation_surrogate", False)
+    assert (physical.manufacturer, physical.model_variant) == ("chint", "nxb63_2p")
+    assert (physical.profile_role, physical.spec_resolver_eligible) == ("physical_product", True)
+
+
+def test_phase_one_chint_geometry_and_provenance():
+    catalog = load_workpiece_catalog(CATALOG_PATH)
+    nxb = catalog.get("chint_nxb63_2p")
+    assert nxb.geometry.raw_cad_bbox_m == AxisDimensions(0.081, 0.0749568621, 0.0358000082)
+    assert nxb.geometry.semantic_dimensions_m == SemanticDimensions(0.0749568621, 0.0358000082, 0.081)
+    assert nxb.geometry.semantic_axis_mapping == SemanticAxisMapping("y", "z", "x")
+    for workpiece_id, class_id, class_name, raw, semantic, axes in (
+        ("chint_cjx2", 1, "contactor", AxisDimensions(0.045, 0.075, 0.0805),
+         SemanticDimensions(0.075, 0.045, 0.0805), SemanticAxisMapping("y", "x", "z")),
+        ("chint_sak25", 2, "terminal", AxisDimensions(0.04106, 0.0065, 0.040),
+         SemanticDimensions(0.04106, 0.0065, 0.040), SemanticAxisMapping("x", "y", "z")),
+    ):
+        profile = catalog.get(workpiece_id)
+        assert (profile.class_id, profile.class_name) == (class_id, class_name)
+        assert profile.geometry.raw_cad_bbox_m == raw
+        assert profile.geometry.semantic_dimensions_m == semantic
+        assert profile.geometry.semantic_axis_mapping == axes
+        assert profile.gazebo.collision is None
+    for profile in catalog.profiles[1:]:
+        assert profile.geometry.manufacturer_nominal_dimensions_m is None
+        assert profile.provenance["geometry_source"] == "stl_vertex_aabb"
+        assert profile.provenance["manufacturer_datasheet_verified"] is False
+
+
+def test_catalog_candidates_exclude_surrogate_by_construction():
+    catalog = load_workpiece_catalog(CATALOG_PATH)
+    assert tuple(p.workpiece_id for p in catalog.spec_resolver_candidates(0, "mcb", "mcb")) == ("chint_nxb63_2p",)
+
+
+def test_profile_metadata_preserves_geometry_boundaries():
+    profile = load_workpiece_catalog(CATALOG_PATH).get("chint_nxb63_2p")
+    assert profile_identity_metadata(profile)["workpiece_id"] == "chint_nxb63_2p"
+    geometry = profile_geometry_metadata(profile)
+    assert geometry["raw_cad_bbox_m"]["x"] == 0.081
+    assert geometry["manufacturer_nominal_dimensions_m"] is None

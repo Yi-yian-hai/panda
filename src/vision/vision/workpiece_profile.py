@@ -6,6 +6,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
+import yaml
+
 
 def _required(value, names):
     for name in names:
@@ -166,3 +168,64 @@ class WorkpieceCatalog:
                      and p.profile_role == "physical_product" and p.spec_resolver_eligible
                      and (class_name is None or p.class_name == class_name)
                      and (family is None or p.family == family))
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    pass
+
+
+def _unique_mapping(loader, node, deep=False):
+    result = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in result:
+            raise ValueError(f"DUPLICATE_YAML_KEY: {key}")
+        result[key] = loader.construct_object(value_node, deep=deep)
+    return result
+
+
+_UniqueKeyLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def load_workpiece_catalog(path: str | Path) -> WorkpieceCatalog:
+    with Path(path).open("r", encoding="utf-8") as stream:
+        data = yaml.load(stream, Loader=_UniqueKeyLoader)
+    if not isinstance(data, Mapping) or "workpieces" not in data:
+        raise ValueError("CATALOG_FIELD_REQUIRED: workpieces")
+    workpieces = data["workpieces"]
+    if not isinstance(workpieces, Mapping):
+        raise ValueError("INVALID_WORKPIECES_MAPPING")
+    return WorkpieceCatalog(tuple(
+        WorkpieceProfile.from_mapping(workpiece_id, value)
+        for workpiece_id, value in workpieces.items()))
+
+
+def _dimensions_metadata(value):
+    if value is None:
+        return None
+    return {name: getattr(value, name) for name in value.__dataclass_fields__}
+
+
+def profile_identity_metadata(profile: WorkpieceProfile) -> dict:
+    return {
+        "workpiece_id": profile.workpiece_id,
+        "class_id": profile.class_id,
+        "class_name": profile.class_name,
+        "family": profile.family,
+        "manufacturer": profile.manufacturer,
+        "model_variant": profile.model_variant,
+        "profile_role": profile.profile_role,
+    }
+
+
+def profile_geometry_metadata(profile: WorkpieceProfile) -> dict:
+    geometry = profile.geometry
+    return {
+        "raw_cad_bbox_m": _dimensions_metadata(geometry.raw_cad_bbox_m),
+        "semantic_dimensions_m": _dimensions_metadata(geometry.semantic_dimensions_m),
+        "semantic_axis_mapping": _dimensions_metadata(geometry.semantic_axis_mapping),
+        "manufacturer_nominal_dimensions_m": _dimensions_metadata(
+            geometry.manufacturer_nominal_dimensions_m),
+        "provenance": dict(profile.provenance),
+    }

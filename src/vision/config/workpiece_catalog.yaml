@@ -1,0 +1,94 @@
+workpieces:
+  dg_mcb_2p_dataset_static:
+    class_id: 0
+    class_name: mcb
+    family: mcb
+    manufacturer: null
+    model_variant: dg_mcb_2p_dataset_static
+    profile_role: simulation_surrogate
+    spec_resolver_eligible: false
+    gazebo:
+      package: conveyor_belt_sim
+      model: dg_mcb_2p_dataset_static
+      sdf: models/dg_mcb_2p_dataset_static/model.sdf
+      collision: main_collision
+    geometry:
+      raw_cad_bbox_m: null
+      semantic_dimensions_m: {length: 0.070, width: 0.036, height: 0.082}
+      semantic_axis_mapping: {length: y, width: x, height: z}
+      manufacturer_nominal_dimensions_m: null
+    specification: {pole_count: 2, rated_current_a: null, rated_voltage_v: null}
+    pose_modes: {}
+    grasp: {}
+    provenance:
+      geometry_source: legacy_simulation_collision
+      physical_product_identity_verified: false
+
+  chint_nxb63_2p:
+    class_id: 0
+    class_name: mcb
+    family: mcb
+    manufacturer: chint
+    model_variant: nxb63_2p
+    profile_role: physical_product
+    spec_resolver_eligible: true
+    gazebo:
+      package: conveyor_belt_sim
+      model: dg_real_chint_nxb63_2p
+      sdf: models/dg_real_chint_nxb63_2p/model.sdf
+      collision: null
+    geometry:
+      raw_cad_bbox_m: {x: 0.081, y: 0.0749568621, z: 0.0358000082}
+      semantic_dimensions_m: {length: 0.0749568621, width: 0.0358000082, height: 0.081}
+      semantic_axis_mapping: {length: y, width: z, height: x}
+      manufacturer_nominal_dimensions_m: null
+    specification: {pole_count: 2, rated_current_a: null, rated_voltage_v: null}
+    pose_modes: {}
+    grasp: {}
+    provenance: {geometry_source: stl_vertex_aabb, manufacturer_datasheet_verified: false}
+
+  chint_cjx2:
+    class_id: 1
+    class_name: contactor
+    family: contactor
+    manufacturer: chint
+    model_variant: cjx2_09_12
+    profile_role: physical_product
+    spec_resolver_eligible: true
+    gazebo:
+      package: conveyor_belt_sim
+      model: dg_real_chint_cjx2
+      sdf: models/dg_real_chint_cjx2/model.sdf
+      collision: null
+    geometry:
+      raw_cad_bbox_m: {x: 0.045, y: 0.075, z: 0.0805}
+      semantic_dimensions_m: {length: 0.075, width: 0.045, height: 0.0805}
+      semantic_axis_mapping: {length: y, width: x, height: z}
+      manufacturer_nominal_dimensions_m: null
+    specification: {rated_current_a: null, rated_voltage_v: null}
+    pose_modes: {}
+    grasp: {}
+    provenance: {geometry_source: stl_vertex_aabb, manufacturer_datasheet_verified: false}
+
+  chint_sak25:
+    class_id: 2
+    class_name: terminal
+    family: terminal
+    manufacturer: chint
+    model_variant: sak_2_5
+    profile_role: physical_product
+    spec_resolver_eligible: true
+    gazebo:
+      package: conveyor_belt_sim
+      model: dg_real_chint_sak25
+      sdf: models/dg_real_chint_sak25/model.sdf
+      collision: null
+    geometry:
+      raw_cad_bbox_m: {x: 0.04106, y: 0.0065, z: 0.040}
+      semantic_dimensions_m: {length: 0.04106, width: 0.0065, height: 0.040}
+      semantic_axis_mapping: {length: x, width: y, height: z}
+      manufacturer_nominal_dimensions_m: null
+    specification: {rated_current_a: null, rated_voltage_v: null}
+    pose_modes: {}
+    grasp: {}
+    provenance: {geometry_source: stl_vertex_aabb, manufacturer_datasheet_verified: false}
