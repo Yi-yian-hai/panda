@@ -79,8 +79,17 @@ Actual retries in the successful run:
 ## Acceptance and Non-Goals
 
 - Machine acceptance: **PASS**
-- Human visual acceptance: **PENDING**
+- Human visual acceptance: **PASS**
 
-The contact sheet exists and is machine-readable, but the local image-view tool was blocked by an environment sandbox-helper noexec error. Contact-sheet creation is not treated as human approval.
+Human visual review was completed on the Pilot30 contact sheet and enlarged representative samples.
+
+The three broad workpiece classes were visually confirmed:
+- MCB
+- Contactor
+- Terminal
+
+The reviewed samples showed acceptable target visibility and YOLO OBB alignment, including small terminal targets and several harder near-robot/partially occluded cases.
+
+Known limitation: Gazebo physical lighting randomization was not active because `/gazebo/set_light_properties` was unavailable. This Pilot therefore validates labeling and synthetic-data integrity under the current scene lighting, not lighting diversity.
 
 No YOLO training or inference was run. No multi-target V2, MoveIt, Physical/Grasp Qualification, CHINT physics qualification, or 800-image dataset was implemented or executed. The formal Matrix80 dataset and its frozen implementation files were not modified.
