@@ -111,3 +111,10 @@ def test_robot3_object_follower_offsets():
     spec.loader.exec_module(module)
     assert module.compute_offset((1, 2, 3), (4, 6, 9)) == (3, 4, 6)
     assert module.apply_offset((10, 20, 30), (3, 4, 6)) == (13, 24, 36)
+
+
+def test_robot3_pick_launch_contract():
+    launch = (ROOT / "launch" / "robot2_robot3_moveit.launch.py").read_text(encoding="utf-8")
+    assert "run_robot3_pick" in launch
+    assert "robot3_object_follower.py" in launch
+    assert "robot3_pick_mcb" in launch

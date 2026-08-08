@@ -24,3 +24,25 @@ __pycache__/
 .env
 *.pem
 external/
+
+# Generated MCB OBB data, training runs, and optional installed OBB weight
+datasets/
+runs/mcb_obb/
+src/vision/models/mcb_obb_best.pt
+.venvs/
+
+# Local model weights / training artifacts
+/models/*.pt
+/yolo26n.pt
+/yolo26_install.log
+
+# Temporary TF exports
+/frames_*.gv
+/frames_*.pdf
+
+# Runtime scene snapshots/records
+/scene_records/
+
+# Generated training state markers
+/training/*.pid
+/training/*.SUCCESS

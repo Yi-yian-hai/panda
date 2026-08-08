@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 import yaml
 
@@ -122,6 +123,14 @@ def generate_launch_description():
     scene = LaunchConfiguration("scene")
     gui = LaunchConfiguration("gui")
     verbose = LaunchConfiguration("verbose")
+    camera_x = LaunchConfiguration("camera_x")
+    camera_y = LaunchConfiguration("camera_y")
+    camera_z = LaunchConfiguration("camera_z")
+    camera_roll = LaunchConfiguration("camera_roll")
+    camera_pitch = LaunchConfiguration("camera_pitch")
+    camera_yaw = LaunchConfiguration("camera_yaw")
+    camera_entity_name = LaunchConfiguration("entity_name")
+    camera_namespace = LaunchConfiguration("camera_namespace")
 
     three_robot_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -138,9 +147,54 @@ def generate_launch_description():
         }.items(),
     )
 
+    # DG_ROBOT3_OVERHEAD_RGBD_CAMERA_20260804
+    robot3_overhead_rgbd_camera_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            str(
+                production_share
+                / "launch"
+                / "robot3_overhead_rgbd_camera.launch.py"
+            )
+        ),
+        launch_arguments={
+            "camera_x": camera_x,
+            "camera_y": camera_y,
+            "camera_z": camera_z,
+            "camera_roll": camera_roll,
+            "camera_pitch": camera_pitch,
+            "camera_yaw": camera_yaw,
+            "entity_name": camera_entity_name,
+            "camera_namespace": camera_namespace,
+        }.items(),
+    )
+
     spawn_infeed = conveyor_nodes["infeed"]
     spawn_buffer = conveyor_nodes["buffer"]
     spawn_outfeed = conveyor_nodes["outfeed"]
+
+    # DG_SHARED_ASSEMBLY_STATION_20260804
+    assembly_station_model = os.path.join(
+        get_package_share_directory("conveyor_belt_sim"),
+        "models",
+        "dg_shared_assembly_station",
+        "model.sdf",
+    )
+
+    spawn_shared_assembly_station = Node(
+        package="gazebo_ros",
+        executable="spawn_entity.py",
+        name="spawn_dg_shared_assembly_station",
+        output="screen",
+        arguments=[
+            "-entity", "dg_shared_assembly_station",
+            "-file", assembly_station_model,
+            "-x", "-1.1104999780654907",
+            "-y", "-0.38683709502220154",
+            "-z", "0.0",
+            "-Y", "1.5707963267948966",
+            "-timeout", "120",
+        ],
+    )
 
     photoeye_control_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -258,7 +312,49 @@ def generate_launch_description():
                 default_value="false",
                 description="是否启用Gazebo详细日志",
             ),
+            DeclareLaunchArgument(
+                "camera_x",
+                default_value="-1.1105",
+                description="Robot3俯视相机world X坐标",
+            ),
+            DeclareLaunchArgument(
+                "camera_y",
+                default_value="-0.6100",
+                description="Robot3俯视相机world Y坐标",
+            ),
+            DeclareLaunchArgument(
+                "camera_z",
+                default_value="1.80",
+                description="Robot3俯视相机world Z坐标",
+            ),
+            DeclareLaunchArgument(
+                "camera_roll",
+                default_value="0.0",
+                description="Robot3俯视相机world roll",
+            ),
+            DeclareLaunchArgument(
+                "camera_pitch",
+                default_value="1.5707963267948966",
+                description="Robot3俯视相机world pitch",
+            ),
+            DeclareLaunchArgument(
+                "camera_yaw",
+                default_value="-1.5707963267948966",
+                description="Robot3俯视相机world yaw",
+            ),
+            DeclareLaunchArgument(
+                "entity_name",
+                default_value="dg_robot3_overhead_rgbd_camera",
+                description="Gazebo俯视相机唯一实体名",
+            ),
+            DeclareLaunchArgument(
+                "camera_namespace",
+                default_value="/robot3_vision",
+                description="俯视RGB-D相机ROS命名空间",
+            ),
             three_robot_launch,
+            robot3_overhead_rgbd_camera_launch,
+            spawn_shared_assembly_station,
             summary,
             spawn_buffer_after_infeed,
             spawn_outfeed_after_buffer,

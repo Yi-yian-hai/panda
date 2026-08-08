@@ -1,0 +1,96 @@
+schema_version: 1
+task_frame: world
+
+# These are non-executing coordination contracts. The current legacy MoveIt
+# launch files both create a root /move_group when run without namespacing;
+# therefore the unique namespaces below are required launch-time contracts,
+# not a claim that either move_group is currently online.
+moveit_systems:
+  robot1_moveit:
+    enabled: true
+    type: standalone_arm
+    member_robots: [robot1]
+    namespace: /robot1_moveit
+    move_group_node: /robot1_moveit/move_group
+    robot_description_parameter: robot_description
+    robot_description_semantic_parameter: robot_description_semantic
+    planning_groups:
+      arm: ur_manipulator
+    source_launch: ur5e_gripper_moveit_config/launch/robot1_moveit_namespaced.launch.py
+    execution_enabled: false
+    status_reasons: []
+
+  robot2_robot3_joint_moveit:
+    enabled: true
+    type: joint_multi_arm
+    member_robots: [robot2, robot3]
+    namespace: /robot2_robot3_moveit
+    move_group_node: /robot2_robot3_moveit/move_group
+    robot_description_parameter: robot_description
+    robot_description_semantic_parameter: robot_description_semantic
+    planning_groups:
+      robot2_arm: left_ur_manipulator
+      robot3_arm: right_ur_manipulator
+      dual_arm: dual_arm
+    source_launch: ur5e_gripper_moveit_config/launch/robot2_robot3_moveit_namespaced.launch.py
+    source_srdf: ur5e_gripper_moveit_config/srdf/robot2_robot3_moveit.srdf.xacro
+    execution_enabled: false
+    status_reasons: []
+
+  mobile_arm_moveit:
+    enabled: false
+    type: standalone_mobile_manipulator
+    member_robots: [mobile_arm]
+    namespace: /mobile_arm
+    move_group_node: /mobile_arm/move_group
+    robot_description_parameter: robot_description
+    robot_description_semantic_parameter: robot_description_semantic
+    planning_groups:
+      arm: manipulator
+    navigation:
+      enabled: false
+      global_frame: map
+      odom_frame: odom
+      base_frame: base_link
+    execution_enabled: false
+
+robots:
+  robot1:
+    moveit_system: robot1_moveit
+    mobile_base: false
+    base_frame: base_link
+    tool_frame: tool0
+    controller_manager: /robot1/controller_manager
+    arm_controller: ur5e_arm_controller
+    gripper_controller: gripper_controller
+    accepts_classes: [mcb]
+
+  robot2:
+    moveit_system: robot2_robot3_joint_moveit
+    mobile_base: false
+    base_frame: left_base_link
+    tool_frame: left_tool0
+    controller_manager: /robot2/controller_manager
+    arm_controller: left_ur5e_arm_controller
+    gripper_controller: left_gripper_controller
+    accepts_classes: [mcb]
+
+  robot3:
+    moveit_system: robot2_robot3_joint_moveit
+    mobile_base: false
+    base_frame: right_base_link
+    tool_frame: right_tool0
+    controller_manager: /robot3/controller_manager
+    arm_controller: right_ur5e_arm_controller
+    gripper_controller: right_gripper_controller
+    accepts_classes: [mcb]
+
+  mobile_arm:
+    moveit_system: mobile_arm_moveit
+    mobile_base: true
+    base_frame: base_link
+    tool_frame: tool0
+    controller_manager: /mobile_arm/controller_manager
+    arm_controller: arm_controller
+    gripper_controller: gripper_controller
+    accepts_classes: [mcb]

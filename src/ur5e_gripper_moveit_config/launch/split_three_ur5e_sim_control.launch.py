@@ -167,6 +167,8 @@ def create_robot(
         arguments=[
             "-entity",
             entity_name,
+            "-robot_namespace",
+            f"/{namespace}",
             "-topic",
             f"/{namespace}/robot_description",
             "-timeout",
@@ -239,6 +241,17 @@ def generate_launch_description():
         - math.pi / 2.0
     )
 
+
+
+    # 最终试摆确认的Robot2世界偏移。
+
+    # 最终试摆确认的Robot2世界偏移。
+
+    # DG_FINAL_CELL_LAYOUT_20260804
+    # 最终试摆确认的Robot2世界偏移。
+    robot2_x += 0.21628454327583313
+    robot2_y += 0.4050235450267792
+
     # Robot3位于装配区局部-Y方向，朝向装配中心。
     robot3_x, robot3_y = local_to_world(
         assembly,
@@ -249,6 +262,16 @@ def generate_launch_description():
         float(assembly["yaw"])
         + math.pi / 2.0
     )
+
+
+
+    # 最终试摆确认的Robot3世界偏移。
+
+    # 最终试摆确认的Robot3世界偏移。
+
+    # 最终试摆确认的Robot3世界偏移。
+    robot3_x += -0.20884574949741364
+    robot3_y += 0.3011266887187958
 
     robot1 = create_robot(
         package_share=robot_share,

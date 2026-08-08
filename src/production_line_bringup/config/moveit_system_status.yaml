@@ -1,0 +1,5 @@
+moveit_system_status:
+  ros__parameters:
+    use_sim_time: true
+    status_topic: "/task_coordination/moveit_system_status"
+    publish_period_sec: 1.0

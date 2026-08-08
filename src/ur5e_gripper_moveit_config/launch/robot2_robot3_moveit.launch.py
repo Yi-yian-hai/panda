@@ -39,6 +39,16 @@ def launch_setup(_context):
     urdf_file = os.path.join(robot_share, "urdf", "robot2_robot3_moveit.urdf.xacro")
     srdf_file = os.path.join(robot_share, "srdf", "robot2_robot3_moveit.srdf.xacro")
 
+    # DG_PERMANENT_CELL_OFFSETS_20260804
+
+
+    # DG_FINAL_CELL_LAYOUT_20260804
+    # 与Gazebo最终试摆位置保持一致。
+    robot2_x += 0.21628454327583313
+    robot2_y += 0.4050235450267792
+    robot3_x += -0.20884574949741364
+    robot3_y += 0.3011266887187958
+
     robot_description_content = Command([
         FindExecutable(name="xacro"), " ", urdf_file, " ",
         f"robot2_x:={robot2_x:.9f}", " ",
@@ -143,11 +153,42 @@ def launch_setup(_context):
         ],
     )
 
-    return [joint_state_filter, move_group, robot3_smoke]
+    robot3_object_follower = Node(
+        package="ur5e_gripper_moveit_config",
+        executable="robot3_object_follower.py",
+        name="robot3_object_follower",
+        output="screen",
+        condition=IfCondition(LaunchConfiguration("run_robot3_pick")),
+        parameters=[{"use_sim_time": True}],
+    )
+
+    robot3_pick = Node(
+        package="ur5e_gripper_moveit_config",
+        executable="robot3_pick_mcb",
+        name="robot3_pick_mcb",
+        output="screen",
+        condition=IfCondition(LaunchConfiguration("run_robot3_pick")),
+        remappings=[("joint_states", "/robot2_robot3/joint_states")],
+        parameters=[
+            robot_description,
+            robot_description_semantic,
+            kinematics_file,
+            {"use_sim_time": True},
+        ],
+    )
+
+    return [
+        joint_state_filter,
+        move_group,
+        robot3_smoke,
+        robot3_object_follower,
+        robot3_pick,
+    ]
 
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument("run_robot3_pick", default_value="false"),
         DeclareLaunchArgument("run_robot3_smoke", default_value="false"),
         OpaqueFunction(function=launch_setup),
     ])

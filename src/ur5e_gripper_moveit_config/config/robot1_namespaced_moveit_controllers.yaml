@@ -1,0 +1,23 @@
+# Absolute controller names keep ros2_control outside the MoveIt namespace.
+controller_names:
+  - /robot1/ur5e_arm_controller
+  - /robot1/gripper_controller
+
+"/robot1/ur5e_arm_controller":
+  type: FollowJointTrajectory
+  action_ns: follow_joint_trajectory
+  default: true
+  joints:
+    - shoulder_pan_joint
+    - shoulder_lift_joint
+    - elbow_joint
+    - wrist_1_joint
+    - wrist_2_joint
+    - wrist_3_joint
+
+"/robot1/gripper_controller":
+  type: GripperCommand
+  action_ns: gripper_cmd
+  default: true
+  joints:
+    - robotiq_85_left_knuckle_joint
